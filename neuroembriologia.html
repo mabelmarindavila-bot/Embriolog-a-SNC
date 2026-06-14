@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<!--
+  ============================================================================
+  NEUROEMBRIOLOGÍA INTERACTIVA — Del cigoto al circuito
+  Recurso educativo autónomo para estudiantes de neurocognición.
+  Autocontenido: solo requiere Internet para las fuentes de Google Fonts.
+  Contenido fundamentado en:
+    · Portellano, J. A. — "Neuropsicología Infantil"
+    · Bueno, D.        — "Neurociencia para Educadores"
+
+  CÓMO MODIFICARLO:
+    · Cada etapa vive en el array STAGES (más abajo, en el <script>).
+      Edita: nombre, tiempo, fase, descripción (HTML), recuadro neurocognitivo
+      y la clave 'svg' que apunta a su diagrama en el objeto DIAGRAMS.
+    · Los términos del glosario están en el objeto GLOSSARY. Para que una
+      palabra sea clicable en el texto, envuélvela así:
+          <span class="term" data-term="tubo neural">tubo neural</span>
+    · Los colores se controlan con variables CSS en :root y [data-theme="dark"].
+      Las capas germinales usan colores con significado:
+        ectodermo=azul, mesodermo=rojo, endodermo=ámbar, cresta neural=violeta.
+  ============================================================================
+-->
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Neuroembriología interactiva · Del cigoto al circuito</title>
+
+<!-- Fuentes: Fraunces (display orgánica), Inter (texto), JetBrains Mono (términos) -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;1,9..144,500&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+
+<style>
+  /* ===================== TOKENS DE DISEÑO ===================== */
+  :root{
+    /* Modo claro: blanco frío de laboratorio, no crema */
+    --bg:        #EEF2F4;
+    --surface:   #FFFFFF;
+    --surface-2: #F4F7F9;
+    --ink:       #14202B;
+    --muted:     #5A6B78;
+    --faint:     #8499A4;
+    --border:    #DDE5EA;
+    --accent:    #0E7C86;   /* petróleo / microscopía */
+    --accent-soft:#0E7C8615;
+
+    /* Colores funcionales = significado (capas germinales y derivados) */
+    --ecto:  #2F6DF6;   /* ectodermo  · azul  */
+    --meso:  #E0455C;   /* mesodermo  · rojo  */
+    --endo:  #E69A2E;   /* endodermo  · ámbar */
+    --crest: #9B4DE0;   /* cresta neural · violeta */
+    --noto:  #6B7E8A;   /* notocorda  · pizarra */
+
+    --shadow: 0 1px 2px rgba(20,32,43,.04), 0 8px 28px rgba(20,32,43,.07);
+    --radius: 18px;
+    --radius-sm: 12px;
+
+    --font-display:'Fraunces', Georgia, serif;
+    --font-body:'Inter', system-ui, sans-serif;
+    --font-mono:'JetBrains Mono', ui-monospace, monospace;
+  }
+  [data-theme="dark"]{
+    --bg:        #0B1318;
+    --surface:   #11202A;
+    --surface-2: #0E1A22;
+    --ink:       #E6EDF2;
+    --muted:     #93A6B1;
+    --faint:     #5E7480;
+    --border:    #1E3540;
+    --accent:    #34D9C6;
+    --accent-soft:#34D9C61f;
+    --ecto:  #5B92FF;
+    --meso:  #FF6B81;
+    --endo:  #F2B24A;
+    --crest: #C07BFF;
+    --noto:  #8AA0AC;
+    --shadow: 0 1px 2px rgba(0,0,0,.3), 0 10px 34px rgba(0,0,0,.45);
+  }
+
+  /* ===================== BASE ===================== */
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:var(--font-body); line-height:1.62;
+    -webkit-font-smoothing:antialiased;
+    transition:background .4s ease, color .4s ease;
+  }
+  @media (prefers-reduced-motion: reduce){
+    *{animation:none !important; transition:none !important; scroll-behavior:auto}
+  }
+
+  /* ===================== ENCABEZADO ===================== */
+  header{
+    max-width:1080px; margin:0 auto; padding:38px 24px 8px;
+    display:flex; align-items:flex-start; justify-content:space-between; gap:24px;
+  }
+  .brand .eyebrow{
+    font-family:var(--font-mono); font-size:.72rem; letter-spacing:.18em;
+    text-transform:uppercase; color:var(--accent); margin-bottom:10px;
+  }
+  .brand h1{
+    font-family:var(--font-display); font-weight:600; font-optical-sizing:auto;
+    font-size:clamp(2rem, 5.2vw, 3.3rem); line-height:1.04; margin:0;
+    letter-spacing:-.01em;
+  }
+  .brand h1 em{font-style:italic; color:var(--accent)}
+  .brand p{color:var(--muted); margin:.7rem 0 0; max-width:46ch; font-size:.98rem}
+
+  .toggle{
+    flex:none; display:inline-flex; align-items:center; gap:8px;
+    background:var(--surface); border:1px solid var(--border);
+    color:var(--ink); border-radius:999px; padding:9px 14px;
+    font-family:var(--font-mono); font-size:.74rem; cursor:pointer;
+    box-shadow:var(--shadow); transition:transform .15s ease;
+  }
+  .toggle:hover{transform:translateY(-1px)}
+  .toggle:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+
+  /* ===================== LÍNEA DE TIEMPO (firma del diseño) ===================== */
+  .timeline-wrap{max-width:1080px; margin:26px auto 0; padding:0 24px}
+  .timeline{
+    position:relative; display:flex; gap:0; overflow-x:auto;
+    padding:6px 2px 16px; scrollbar-width:thin;
+  }
+  .timeline::before{
+    content:""; position:absolute; left:0; right:0; top:23px; height:2px;
+    background:linear-gradient(90deg,var(--ecto),var(--crest),var(--meso),var(--endo),var(--accent));
+    opacity:.35; border-radius:2px;
+  }
+  .tl-node{
+    position:relative; flex:1 0 116px; background:none; border:none;
+    cursor:pointer; padding:0; text-align:center; color:var(--muted);
+    font-family:var(--font-body);
+  }
+  .tl-dot{
+    width:14px; height:14px; border-radius:50%; margin:16px auto 10px;
+    background:var(--surface); border:2px solid var(--faint);
+    transition:all .25s ease; position:relative; z-index:1;
+  }
+  .tl-node .tl-time{font-family:var(--font-mono); font-size:.66rem; display:block}
+  .tl-node .tl-name{font-size:.74rem; line-height:1.25; padding:0 4px; display:block; margin-top:2px}
+  .tl-node:hover .tl-dot{border-color:var(--accent); transform:scale(1.15)}
+  .tl-node.active .tl-dot{background:var(--accent); border-color:var(--accent); box-shadow:0 0 0 5px var(--accent-soft)}
+  .tl-node.active{color:var(--ink)}
+  .tl-node.active .tl-name{font-weight:600}
+  .tl-node:focus-visible{outline:2px solid var(--accent); outline-offset:3px; border-radius:8px}
+
+  /* ===================== TARJETA DE ETAPA ===================== */
+  main{max-width:1080px; margin:0 auto; padding:14px 24px 60px}
+  .stage-card{
+    background:var(--surface); border:1px solid var(--border);
+    border-radius:var(--radius); box-shadow:var(--shadow);
+    overflow:hidden; animation:rise .45s ease both;
+  }
+  @keyframes rise{from{opacity:0; transform:translateY(14px)} to{opacity:1; transform:none}}
+
+  .stage-grid{display:grid; grid-template-columns:1.05fr 1fr; gap:0}
+  @media (max-width:860px){ .stage-grid{grid-template-columns:1fr} }
+
+  .stage-text{padding:34px 34px 30px}
+  .stage-meta{display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:14px}
+  .chip{
+    font-family:var(--font-mono); font-size:.7rem; letter-spacing:.04em;
+    padding:5px 11px; border-radius:999px; border:1px solid var(--border);
+    color:var(--muted); background:var(--surface-2);
+  }
+  .chip.time{color:var(--accent); border-color:var(--accent); background:var(--accent-soft)}
+  .stage-num{
+    font-family:var(--font-mono); font-size:.72rem; color:var(--faint);
+  }
+  .stage-text h2{
+    font-family:var(--font-display); font-weight:600; font-optical-sizing:auto;
+    font-size:clamp(1.5rem,3.4vw,2.05rem); line-height:1.08; margin:.1rem 0 .8rem;
+    letter-spacing:-.01em;
+  }
+  .stage-text p{margin:.65rem 0; color:var(--ink); font-size:.97rem}
+  .stage-text p.lead{color:var(--muted)}
+  .sub-note{
+    margin-top:14px; padding:13px 15px; border-radius:var(--radius-sm);
+    background:var(--surface-2); border:1px dashed var(--border);
+    font-size:.88rem; color:var(--muted);
+  }
+  .sub-note strong{color:var(--ink)}
+
+  /* Diagrama */
+  .stage-figure{
+    background:var(--surface-2); border-left:1px solid var(--border);
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    padding:26px 24px 18px; position:relative;
+  }
+  @media (max-width:860px){ .stage-figure{border-left:none; border-top:1px solid var(--border)} }
+  .stage-figure svg{width:100%; max-width:380px; height:auto}
+  .fig-caption{
+    font-family:var(--font-mono); font-size:.7rem; color:var(--faint);
+    text-align:center; margin-top:12px; max-width:34ch;
+  }
+  .legend{display:flex; gap:14px; flex-wrap:wrap; justify-content:center; margin-top:12px}
+  .legend span{display:inline-flex; align-items:center; gap:6px; font-size:.72rem; color:var(--muted)}
+  .legend i{width:11px; height:11px; border-radius:3px; display:inline-block}
+  .play-btn{
+    position:absolute; top:18px; right:18px;
+    font-family:var(--font-mono); font-size:.68rem; cursor:pointer;
+    background:var(--surface); border:1px solid var(--border); color:var(--ink);
+    padding:6px 11px; border-radius:999px; box-shadow:var(--shadow);
+  }
+  .play-btn:hover{border-color:var(--accent); color:var(--accent)}
+
+  /* Recuadro neurocognitivo */
+  .neuro-box{
+    margin:0 34px 30px; padding:18px 20px; border-radius:var(--radius-sm);
+    background:linear-gradient(180deg,var(--accent-soft),transparent);
+    border:1px solid var(--accent); border-left-width:4px;
+  }
+  .neuro-box .nb-head{
+    font-family:var(--font-mono); font-size:.7rem; letter-spacing:.1em;
+    text-transform:uppercase; color:var(--accent); margin-bottom:8px;
+    display:flex; align-items:center; gap:8px;
+  }
+  .neuro-box p{margin:.4rem 0; font-size:.92rem}
+
+  /* Navegación inferior */
+  .nav-row{display:flex; justify-content:space-between; gap:12px; margin-top:22px}
+  .nav-btn{
+    flex:1; background:var(--surface); border:1px solid var(--border);
+    border-radius:var(--radius-sm); padding:14px 18px; cursor:pointer;
+    color:var(--ink); text-align:left; box-shadow:var(--shadow);
+    transition:transform .15s ease, border-color .15s ease; min-width:0;
+  }
+  .nav-btn:hover:not(:disabled){transform:translateY(-2px); border-color:var(--accent)}
+  .nav-btn:disabled{opacity:.4; cursor:default}
+  .nav-btn span{display:block}
+  .nav-btn .nb-dir{font-family:var(--font-mono); font-size:.68rem; color:var(--accent)}
+  .nav-btn .nb-title{font-weight:600; font-size:.92rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .nav-btn.next{text-align:right}
+  .nav-btn:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+
+  /* Términos clicables */
+  .term{
+    color:var(--accent); cursor:help; border-bottom:1px dotted var(--accent);
+    font-weight:500;
+  }
+
+  /* ===================== GLOSARIO (modal) ===================== */
+  .gloss-fab{
+    position:fixed; bottom:22px; right:22px; z-index:40;
+    background:var(--accent); color:#fff; border:none; cursor:pointer;
+    border-radius:999px; padding:13px 20px; font-family:var(--font-mono);
+    font-size:.78rem; box-shadow:0 8px 24px rgba(14,124,134,.4);
+  }
+  .gloss-fab:hover{transform:translateY(-2px)}
+  .overlay{
+    position:fixed; inset:0; z-index:50; background:rgba(8,16,21,.55);
+    backdrop-filter:blur(3px); display:none; align-items:center; justify-content:center;
+    padding:20px;
+  }
+  .overlay.open{display:flex}
+  .modal{
+    background:var(--surface); border:1px solid var(--border);
+    border-radius:var(--radius); max-width:640px; width:100%; max-height:82vh;
+    overflow:auto; box-shadow:var(--shadow); padding:28px 30px;
+  }
+  .modal h3{font-family:var(--font-display); font-weight:600; margin:0 0 4px; font-size:1.5rem}
+  .modal .m-sub{color:var(--muted); font-size:.85rem; margin:0 0 18px}
+  .modal-close{float:right; background:none; border:none; cursor:pointer; color:var(--muted); font-size:1.4rem; line-height:1; margin:-6px -6px 0 0}
+  .gloss-item{padding:13px 0; border-top:1px solid var(--border)}
+  .gloss-item dt{font-family:var(--font-mono); font-size:.86rem; color:var(--accent); margin-bottom:3px}
+  .gloss-item dd{margin:0; font-size:.9rem; color:var(--ink)}
+
+  /* Popover de término (al hacer clic en el texto) */
+  .popover{
+    position:absolute; z-index:60; max-width:280px;
+    background:var(--ink); color:var(--surface); padding:11px 14px;
+    border-radius:10px; font-size:.82rem; line-height:1.45; box-shadow:var(--shadow);
+    transform:translate(-50%,-100%); pointer-events:none; opacity:0; transition:opacity .15s;
+  }
+  .popover.show{opacity:1}
+  .popover b{font-family:var(--font-mono); color:var(--accent); display:block; margin-bottom:3px; font-size:.78rem}
+
+  /* ===================== PIE / NOTAS ===================== */
+  .notes{max-width:1080px; margin:0 auto; padding:8px 24px 70px}
+  .notes-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:16px; margin-top:16px}
+  .note-card{background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-sm); padding:18px 20px}
+  .note-card h4{margin:0 0 6px; font-size:.95rem; font-family:var(--font-display); font-weight:600}
+  .note-card p{margin:0; font-size:.86rem; color:var(--muted)}
+  .footer-note{max-width:1080px; margin:0 auto; padding:0 24px 50px; color:var(--faint); font-size:.78rem}
+  .footer-note strong{color:var(--muted)}
+  .section-eyebrow{
+    font-family:var(--font-mono); font-size:.72rem; letter-spacing:.16em;
+    text-transform:uppercase; color:var(--accent); margin:30px 0 4px;
+  }
+  .section-eyebrow.h{font-family:var(--font-display); font-size:1.4rem; letter-spacing:0; text-transform:none; color:var(--ink); margin-top:2px}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="eyebrow">Neurocognición · Desarrollo prenatal</div>
+    <h1>Del <em>cigoto</em> al circuito</h1>
+    <p>Un recorrido por la construcción del sistema nervioso, desde la fecundación hasta la poda sináptica, y por qué cada paso deja huella en el cerebro adulto.</p>
+  </div>
+  <button class="toggle" id="themeToggle" aria-label="Cambiar entre modo claro y oscuro">
+    <span id="themeIcon">◐</span><span id="themeLabel">Oscuro</span>
+  </button>
+</header>
+
+<!-- Línea de tiempo navegable (se rellena por JS) -->
+<div class="timeline-wrap">
+  <nav class="timeline" id="timeline" aria-label="Etapas del desarrollo"></nav>
+</div>
+
+<main>
+  <!-- Tarjeta de etapa (se rellena por JS) -->
+  <article class="stage-card" id="stageCard" aria-live="polite"></article>
+
+  <!-- Navegación anterior / siguiente -->
+  <div class="nav-row">
+    <button class="nav-btn prev" id="prevBtn">
+      <span class="nb-dir">‹ Anterior</span>
+      <span class="nb-title" id="prevTitle"></span>
+    </button>
+    <button class="nav-btn next" id="nextBtn">
+      <span class="nb-dir">Siguiente ›</span>
+      <span class="nb-title" id="nextTitle"></span>
+    </button>
+  </div>
+</main>
+
+<!-- Notas de contexto -->
+<section class="notes">
+  <div class="section-eyebrow">Contexto</div>
+  <div class="section-eyebrow h">Soporte, periferia y otros vertebrados</div>
+  <div class="notes-grid">
+    <div class="note-card">
+      <h4>Anexos embrionarios</h4>
+      <p>El <strong>saco vitelino</strong> aporta nutrición temprana y primeras células sanguíneas; el <strong>amnios</strong> envuelve al embrión en líquido amniótico protector; el <strong>corion</strong> contribuye al intercambio y forma la placenta. Son el andamiaje que sostiene un proceso tan costoso como fabricar un cerebro.</p>
+    </div>
+    <div class="note-card">
+      <h4>Derivados de la cresta neural</h4>
+      <p>Más allá del SNC, la cresta neural origina el <strong>sistema nervioso periférico</strong>: ganglios de la raíz dorsal, ganglios simpáticos, células de Schwann (mielina periférica), además de melanocitos y el <strong>sistema nervioso entérico</strong>.</p>
+    </div>
+    <div class="note-card">
+      <h4>Nota comparativa</h4>
+      <p>La neurulación y el plan de vesículas están muy conservados entre vertebrados. Modelos como el pollo, el pez cebra y el ratón permitieron describir la inducción neural y la <strong>glía radial</strong> que luego se confirmaron en humanos.</p>
+    </div>
+  </div>
+</section>
+
+<p class="footer-note">
+  Contenido elaborado a partir de <strong>Portellano, J. A. — Neuropsicología Infantil</strong> y
+  <strong>Bueno, D. — Neurociencia para Educadores</strong>. Recurso de uso educativo; los datos de tiempos
+  son aproximados (días/semanas post-fecundación) y pueden variar ligeramente entre fuentes.
+</p>
+
+<!-- Botón flotante del glosario -->
+<button class="gloss-fab" id="glossFab">◇ Glosario</button>
+
+<!-- Modal del glosario -->
+<div class="overlay" id="glossOverlay">
+  <div class="modal" role="dialog" aria-modal="true" aria-label="Glosario de términos">
+    <button class="modal-close" id="glossClose" aria-label="Cerrar">×</button>
+    <h3>Glosario</h3>
+    <p class="m-sub">Términos clave del neurodesarrollo. También puedes pulsar las palabras subrayadas dentro del texto.</p>
+    <dl id="glossList"></dl>
+  </div>
+</div>
+
+<!-- Popover de término -->
+<div class="popover" id="popover"></div>
+
+<script>
+/* ============================================================================
+   1) GLOSARIO  ·  clave (en minúsculas) -> definición
+   ============================================================================ */
+const GLOSSARY = {
+  "cigoto":"Primera célula del nuevo organismo, totipotente, resultado de la fusión del óvulo y el espermatozoide.",
+  "mórula":"Masa compacta de blastómeras (aspecto de mora) hacia el día 3-4 tras la fecundación.",
+  "blastocisto":"Esfera hueca con masa celular interna (futuro embrión) y trofoblasto (futura placenta), que se implanta en el útero.",
+  "gastrulación":"Proceso por el que el embrión se organiza en tres capas germinales mediante migración celular por la línea primitiva.",
+  "ectodermo":"Capa germinal externa; origen de la piel y de todo el sistema nervioso (salvo la microglía, de origen mesodérmico).",
+  "mesodermo":"Capa germinal intermedia; origen de hueso, cartílago, músculo, riñones y la notocorda.",
+  "endodermo":"Capa germinal interna; origen de los aparatos digestivo y respiratorio, vejiga y uretra.",
+  "notocorda":"Eje mesodérmico que induce al ectodermo dorsal a transformarse en tejido neural.",
+  "inducción":"Influencia de un tejido sobre otro que lo lleva a diferenciarse (p. ej., notocorda → placa neural).",
+  "placa neural":"Engrosamiento del ectodermo dorsal (~125.000 neuroblastos) que inicia la formación del sistema nervioso.",
+  "surco neural":"Invaginación de la placa neural en la línea media previa al cierre del tubo.",
+  "pliegues neurales":"Bordes elevados del surco neural que se fusionan para formar el tubo neural.",
+  "tubo neural":"Estructura cerrada (neurotubo) origen del SNC: su porción anterior forma el encéfalo y la posterior la médula.",
+  "neuroporos":"Aberturas en los extremos del tubo neural; el dorsal cierra hacia el día 25 y el caudal hacia el día 27.",
+  "cresta neural":"Células de los bordes de los pliegues que migran y originan el SNP, células de Schwann, melanocitos y SN entérico.",
+  "disrafia":"Defecto del cierre del tubo neural (p. ej., anencefalia, espina bífida, craneorraquisquisis).",
+  "mielómero":"Cada uno de los 31 segmentos de la médula espinal, conectados con la periferia por nervios espinales.",
+  "prosencéfalo":"Vesícula primaria anterior; se divide en telencéfalo y diencéfalo.",
+  "mesencéfalo":"Vesícula media; no se subdivide y forma la porción superior del tronco encefálico.",
+  "rombencéfalo":"Vesícula posterior; se divide en metencéfalo y mielencéfalo.",
+  "telencéfalo":"Deriva del prosencéfalo; forma los hemisferios cerebrales y la corteza.",
+  "diencéfalo":"Deriva del prosencéfalo; forma tálamo, hipotálamo, subtálamo y epitálamo.",
+  "metencéfalo":"Deriva del rombencéfalo; forma la protuberancia y el cerebelo.",
+  "mielencéfalo":"Deriva del rombencéfalo; forma el bulbo raquídeo.",
+  "zona ventricular":"Pared interna del tubo neural (capa ependimaria) donde las células madre proliferan.",
+  "glía radial":"Células gliales que actúan como andamiaje guiando la migración de los neuroblastos hacia la corteza (Rakic).",
+  "neuroblasto":"Célula nerviosa primigenia, aún indiferenciada, que se convertirá en neurona o en glía.",
+  "migración radial":"Ascenso de los neuroblastos desde la zona ventricular a la corteza guiados por la glía radial.",
+  "diferenciación":"Proceso por el que la neurona adquiere su forma y función (axón, cono de crecimiento, árbol dendrítico).",
+  "cono de crecimiento":"Extremo del axón en desarrollo, descrito por Cajal, que lo guía hacia su diana.",
+  "sinaptogénesis":"Formación de sinapsis entre neuronas, guiada por moléculas de adhesión y quimiotropismo.",
+  "apoptosis":"Muerte celular programada que elimina neuronas y sinapsis sobrantes (20-80% de las producidas).",
+  "neurotropinas":"Familia de factores tróficos (NGF, BDNF) por los que compiten las neuronas para sobrevivir.",
+  "lisencefalia":"Trastorno grave de la migración: cerebro 'liso' por falta de migración cortical; retraso severo y epilepsia.",
+  "microcefalia":"Reducción del tamaño cerebral por proliferación neuronal deficiente.",
+  "plasticidad":"Capacidad del sistema nervioso de reorganizarse con la experiencia o tras una lesión; mayor cuanto menor la edad."
+};
+
+/* ============================================================================
+   2) DIAGRAMAS  ·  SVG esquemáticos con código de color por capa
+   ============================================================================ */
+const C = { /* referencias a variables CSS para usar dentro de los SVG */
+  ecto:'var(--ecto)', meso:'var(--meso)', endo:'var(--endo)',
+  crest:'var(--crest)', noto:'var(--noto)', ink:'var(--ink)',
+  surf:'var(--surface)', acc:'var(--accent)', muted:'var(--muted)', border:'var(--border)'
+};
+
+const DIAGRAMS = {
+  /* 1 · Fecundación */
+  fecundacion: `<svg viewBox="0 0 400 280" role="img" aria-label="Óvulo fecundado por un espermatozoide">
+    <circle cx="230" cy="140" r="78" fill="${C.endo}" opacity=".15"/>
+    <circle cx="230" cy="140" r="78" fill="none" stroke="${C.endo}" stroke-width="2.5"/>
+    <circle cx="230" cy="140" r="30" fill="${C.acc}" opacity=".25"/>
+    <circle cx="230" cy="140" r="30" fill="none" stroke="${C.acc}" stroke-width="2"/>
+    <text x="230" y="146" text-anchor="middle" font-family="JetBrains Mono" font-size="11" fill="${C.ink}">núcleo</text>
+    <!-- espermatozoide -->
+    <g>
+      <ellipse cx="80" cy="140" rx="16" ry="11" fill="${C.crest}"/>
+      <path d="M64,140 Q40,124 20,140 Q40,156 12,150" fill="none" stroke="${C.crest}" stroke-width="2.5" stroke-linecap="round">
+        <animate attributeName="d" dur="1.6s" repeatCount="indefinite"
+          values="M64,140 Q40,124 20,140 Q40,156 12,150;M64,140 Q40,156 20,140 Q40,124 12,150;M64,140 Q40,124 20,140 Q40,156 12,150"/>
+      </path>
+    </g>
+    <text x="80" y="178" text-anchor="middle" font-family="JetBrains Mono" font-size="10" fill="${C.muted}">espermatozoide</text>
+    <text x="230" y="240" text-anchor="middle" font-family="JetBrains Mono" font-size="10" fill="${C.muted}">óvulo → cigoto (2n)</text>
+  </svg>`,
+
+  /* 2 · Segmentación y mórula */
+  morula: `<svg viewBox="0 0 400 280" role="img" aria-label="Mórula, racimo de blastómeras">
+    <circle cx="200" cy="135" r="92" fill="none" stroke="${C.border}" stroke-width="2" stroke-dasharray="4 5"/>
+    ${(() => {let s='';const pts=[[170,105],[210,100],[235,130],[225,170],[185,178],[150,158],[160,128],[200,138],[195,108],[222,150]];
+      pts.forEach((p,i)=>{s+=`<circle cx="${p[0]}" cy="${p[1]}" r="26" fill="${C.ecto}" opacity="${0.18+0.05*(i%3)}"/><circle cx="${p[0]}" cy="${p[1]}" r="26" fill="none" stroke="${C.ecto}" stroke-width="1.6"/>`;});return s;})()}
+    <text x="200" y="252" text-anchor="middle" font-family="JetBrains Mono" font-size="10" fill="${C.muted}">blastómeras (mitosis sucesivas)</text>
+  </svg>`,
+
+  /* 3 · Blastocisto */
+  blastocisto: `<svg viewBox="0 0 400 280" role="img" aria-label="Blastocisto con masa celular interna y trofoblasto">
+    <circle cx="200" cy="135" r="92" fill="${C.acc}" opacity=".08"/>
+    <circle cx="200" cy="135" r="92" fill="none" stroke="${C.meso}" stroke-width="3"/>
+    <text x="200" y="42" text-anchor="middle" font-family="JetBrains Mono" font-size="10" fill="${C.meso}">trofoblasto → placenta</text>
+    <!-- masa celular interna -->
+    <g transform="translate(150,110)">
+      ${[[0,0],[26,4],[14,26],[40,22],[8,46],[34,44]].map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="13" fill="${C.ecto}" opacity=".7"/>`).join('')}
+    </g>
+    <text x="150" y="195" text-anchor="middle" font-family="JetBrains Mono" font-size="10" fill="${C.ecto}">embrioblasto</text>
+    <text x="262" y="150" text-anchor="middle" font-family="JetBrains Mono" font-size="10" fill="${C.muted}">blastocele</text>
+    <text x="262" y="164" text-anchor="middle" font-family="JetBrains Mono" font-size="10" fill="${C.muted}">(cavidad)</text>
+  </svg>`,
+
+  /* 4 · Gastrulación: tres capas */
+  gastrulacion: `<svg viewBox="0 0 400 280" role="img" aria-label="Disco embrionario trilaminar">
+    <rect x="60" y="70"  width="280" height="38" rx="8" fill="${C.ecto}" opacity=".75"/>
+    <rect x="60" y="116" width="280" height="38" rx="8" fill="${C.meso}" opacity=".7"/>
+    <rect x="60" y="162" width="280" height="38" rx="8" fill="${C.endo}" opacity=".7"/>
+    <text x="350" y="93"  font-family="JetBrains Mono" font-size="11" fill="${C.ecto}" text-anchor="end" dx="-12">ectodermo</text>
+    <text x="350" y="139" font-family="JetBrains Mono" font-size="11" fill="${C.meso}" text-anchor="end" dx="-12">mesodermo</text>
+    <text x="350" y="185" font-family="JetBrains Mono" font-size="11" fill="${C.endo}" text-anchor="end" dx="-12">endodermo</text>
+    <!-- notocorda -->
+    <ellipse cx="200" cy="135" rx="16" ry="9" fill="${C.noto}"/>
+    <text x="200" y="230" text-anchor="middle" font-family="JetBrains Mono" font-size="10" fill="${C.noto}">notocorda induce al ectodermo ↑</text>
+  </svg>`,
+
+  /* 5 · Neurulación (con animación de cierre) */
+  neurulacion: `<svg viewBox="0 0 400 280" role="img" aria-label="Cierre del tubo neural y formación de la cresta neural">
+    <!-- base de ectodermo -->
+    <rect x="40" y="200" width="320" height="20" rx="6" fill="${C.ecto}" opacity=".25"/>
+    <!-- placa/surco/pliegues que se elevan y cierran -->
+    <g id="nfold">
+      <path id="leftFold"  fill="none" stroke="${C.ecto}" stroke-width="6" stroke-linecap="round"
+            d="M120,205 Q150,205 175,205"/>
+      <path id="rightFold" fill="none" stroke="${C.ecto}" stroke-width="6" stroke-linecap="round"
+            d="M225,205 Q250,205 280,205"/>
+      <!-- crestas neurales -->
+      <circle id="crestL" cx="175" cy="205" r="9" fill="${C.crest}"/>
+      <circle id="crestR" cx="225" cy="205" r="9" fill="${C.crest}"/>
+    </g>
+    <text x="200" y="250" text-anchor="middle" font-family="JetBrains Mono" font-size="10" fill="${C.muted}" id="neurLabel">placa neural (corte transversal)</text>
+    <text x="320" y="118" text-anchor="middle" font-family="JetBrains Mono" font-size="9" fill="${C.crest}">cresta</text>
+    <text x="320" y="130" text-anchor="middle" font-family="JetBrains Mono" font-size="9" fill="${C.crest}">neural → SNP</text>
+  </svg>`,
+
+  /* 6 · Vesículas encefálicas */
+  vesiculas: `<svg viewBox="0 0 400 300" role="img" aria-label="Vesículas encefálicas primarias y secundarias">
+    <!-- primarias (izquierda) -->
+    <text x="92" y="34" text-anchor="middle" font-family="JetBrains Mono" font-size="9" fill="${C.muted}">3 primarias</text>
+    <g transform="translate(60,50)">
+      <ellipse cx="32" cy="22" rx="32" ry="22" fill="${C.ecto}" opacity=".8"/>
+      <ellipse cx="30" cy="70" rx="26" ry="18" fill="${C.meso}" opacity=".8"/>
+      <ellipse cx="28" cy="118" rx="28" ry="22" fill="${C.endo}" opacity=".8"/>
+      <text x="78" y="26" font-family="JetBrains Mono" font-size="9" fill="${C.ecto}">prosencéfalo</text>
+      <text x="78" y="74" font-family="JetBrains Mono" font-size="9" fill="${C.meso}">mesencéfalo</text>
+      <text x="78" y="122" font-family="JetBrains Mono" font-size="9" fill="${C.endo}">rombencéfalo</text>
+    </g>
+    <path d="M195,150 L235,150" stroke="${C.muted}" stroke-width="1.5" marker-end="url(#arr)"/>
+    <defs><marker id="arr" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="${C.muted}"/></marker></defs>
+    <!-- secundarias (derecha) -->
+    <text x="312" y="34" text-anchor="middle" font-family="JetBrains Mono" font-size="9" fill="${C.muted}">5 secundarias</text>
+    <g transform="translate(252,46)" font-family="JetBrains Mono" font-size="8.5">
+      <ellipse cx="26" cy="16" rx="26" ry="15" fill="${C.ecto}"/><text x="58" y="19" fill="${C.ecto}">telencéfalo</text>
+      <ellipse cx="26" cy="50" rx="22" ry="13" fill="${C.ecto}" opacity=".55"/><text x="54" y="53" fill="${C.ecto}">diencéfalo</text>
+      <ellipse cx="26" cy="84" rx="20" ry="12" fill="${C.meso}"/><text x="52" y="87" fill="${C.meso}">mesencéfalo</text>
+      <ellipse cx="26" cy="116" rx="22" ry="13" fill="${C.endo}"/><text x="54" y="119" fill="${C.endo}">metencéfalo</text>
+      <ellipse cx="26" cy="148" rx="20" ry="12" fill="${C.endo}" opacity=".55"/><text x="52" y="151" fill="${C.endo}">mielencéfalo</text>
+    </g>
+  </svg>`,
+
+  /* 7 · Proliferación / migración / diferenciación */
+  migracion: `<svg viewBox="0 0 400 280" role="img" aria-label="Migración radial de neuroblastos por la glía radial">
+    <!-- corteza (capas, de fuera I a dentro VI) -->
+    <rect x="40" y="30"  width="320" height="22" fill="${C.ecto}" opacity=".22"/>
+    <rect x="40" y="52"  width="320" height="22" fill="${C.ecto}" opacity=".34"/>
+    <rect x="40" y="74"  width="320" height="22" fill="${C.ecto}" opacity=".46"/>
+    <text x="350" y="46" text-anchor="end" font-family="JetBrains Mono" font-size="9" fill="${C.muted}">capa I (tardía)</text>
+    <text x="350" y="90" text-anchor="end" font-family="JetBrains Mono" font-size="9" fill="${C.muted}">capa VI (temprana)</text>
+    <!-- glía radial -->
+    ${[90,160,230,300].map(x=>`<line x1="${x}" y1="100" x2="${x}" y2="225" stroke="${C.noto}" stroke-width="1.5" stroke-dasharray="3 4"/>`).join('')}
+    <!-- neuroblastos migrando -->
+    ${[90,160,230,300].map((x,i)=>`<circle cx="${x}" cy="225" r="8" fill="${C.crest}"><animate attributeName="cy" values="225;110;225" dur="${3+i*0.4}s" repeatCount="indefinite"/></circle>`).join('')}
+    <!-- zona ventricular -->
+    <rect x="40" y="225" width="320" height="24" fill="${C.meso}" opacity=".3"/>
+    <text x="200" y="270" text-anchor="middle" font-family="JetBrains Mono" font-size="10" fill="${C.muted}">zona ventricular → corteza (ensamble «de dentro afuera»)</text>
+  </svg>`,
+
+  /* 8 · Sinaptogénesis y poda */
+  sinaptogenesis: `<svg viewBox="0 0 400 280" role="img" aria-label="Sinaptogénesis abundante y poda neuronal">
+    <text x="105" y="30" text-anchor="middle" font-family="JetBrains Mono" font-size="9" fill="${C.muted}">exuberancia sináptica</text>
+    <text x="300" y="30" text-anchor="middle" font-family="JetBrains Mono" font-size="9" fill="${C.muted}">tras la poda</text>
+    <!-- soma izquierdo con muchas ramas -->
+    <g stroke="${C.ecto}" stroke-width="2" fill="none" stroke-linecap="round">
+      ${Array.from({length:11}).map((_,i)=>{const a=(i/11)*6.283;const x=105+Math.cos(a)*60;const y=140+Math.sin(a)*60;return `<line x1="105" y1="140" x2="${x.toFixed(0)}" y2="${y.toFixed(0)}"/>`;}).join('')}
+    </g>
+    <circle cx="105" cy="140" r="20" fill="${C.crest}"/>
+    <!-- flecha -->
+    <path d="M185,140 L235,140" stroke="${C.muted}" stroke-width="1.5" marker-end="url(#arr2)"/>
+    <defs><marker id="arr2" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="${C.muted}"/></marker></defs>
+    <!-- soma derecho con pocas ramas, más gruesas -->
+    <g stroke="${C.acc}" stroke-width="3.5" fill="none" stroke-linecap="round">
+      ${[0.4,1.9,3.3,4.7].map(a=>{const x=300+Math.cos(a)*62;const y=140+Math.sin(a)*62;return `<line x1="300" y1="140" x2="${x.toFixed(0)}" y2="${y.toFixed(0)}"/>`;}).join('')}
+    </g>
+    <circle cx="300" cy="140" r="20" fill="${C.crest}"/>
+    <text x="200" y="262" text-anchor="middle" font-family="JetBrains Mono" font-size="10" fill="${C.muted}">apoptosis + poda esculpen el circuito (20–80% se elimina)</text>
+  </svg>`
+};
+
+/* ============================================================================
+   3) ETAPAS  ·  datos y textos (editables)
+   ============================================================================ */
+const T = (k) => `<span class="term" data-term="${k}">${k}</span>`; // ayuda: término clicable
+const STAGES = [
+  {
+    name:"Fecundación y cigoto", time:"Día 0–1", phase:"Etapa de placa", svg:"fecundacion",
+    lead:"El origen remoto del sistema nervioso.",
+    body:`<p>La fecundación une el espermatozoide (de apenas 50–60 µm) y el óvulo, restaurando la dotación diploide y formando el ${T('cigoto')}, primera célula del nuevo organismo. Unas 12 horas después se produce la primera división celular y arranca la embriogénesis.</p>
+          <p>En este instante queda fijado el <em>programa genético</em> que, junto con el ambiente intrauterino, guiará toda la construcción del encéfalo.</p>`,
+    neuro:`<p>El genoma del cigoto contiene las instrucciones de <strong>cuándo, dónde y cómo</strong> se formarán y conectarán las neuronas. Por eso el estilo de vida de la madre importa desde el día cero: el ambiente modula ese programa desde el principio.</p>`
+  },
+  {
+    name:"Segmentación y mórula", time:"Día 3–4", phase:"Etapa de placa", svg:"morula",
+    lead:"Mitosis sin crecimiento: muchas células, mismo tamaño.",
+    body:`<p>El cigoto se divide por mitosis sucesivas (segmentación) sin aumentar de tamaño global, generando blastómeras cada vez más pequeñas. Hacia el día 3–4 el embrión es una masa compacta, la ${T('mórula')} (por su aspecto de mora).</p>
+          <p>A partir del día 4 ya empiezan a distinguirse dos destinos celulares: las que formarán la placenta y las que formarán el embrión.</p>`,
+    neuro:`<p>La proliferación controlada que aquí empieza es el mismo principio —división de células madre— que más tarde poblará de neuronas la ${T('zona ventricular')}. Regular el ciclo celular será un tema recurrente del neurodesarrollo.</p>`
+  },
+  {
+    name:"Blastocisto", time:"Día 5–7", phase:"Etapa de placa", svg:"blastocisto",
+    lead:"Se separan el futuro embrión y sus anexos.",
+    body:`<p>La mórula se cavita y forma el ${T('blastocisto')}: una esfera hueca con una cavidad (blastocele), una masa celular interna (embrioblasto, futuro embrión) y una capa externa (trofoblasto, futura placenta). Al final de la primera semana se implanta en la pared uterina.</p>
+          <p>De la masa celular interna se pueden obtener células madre con fines terapéuticos o de investigación.</p>`,
+    neuro:`<p>Segregar tejido embrionario de los anexos garantiza el soporte —placenta, nutrición, barrera— del que dependerá un proceso tan exigente como fabricar un cerebro.</p>`
+  },
+  {
+    name:"Gastrulación", time:"Día 14–16", phase:"Embrión", svg:"gastrulacion",
+    lead:"Nacen las tres capas germinales. Aquí empieza, de verdad, el cerebro.",
+    body:`<p>El disco embrionario se reorganiza en tres capas mediante migración por la línea primitiva: ${T('ectodermo')} (externa/dorsal), ${T('mesodermo')} (intermedia) y ${T('endodermo')} (interna/ventral). La ${T('notocorda')}, eje mesodérmico, induce al ectodermo suprayacente a especializarse.</p>
+          <p>El ectodermo es el origen de la piel <em>y de todo el sistema nervioso</em>: todas las neuronas proceden de él (la microglía es la excepción, de origen mesodérmico).</p>`,
+    neuro:`<p>Aquí está la <strong>materia prima del cerebro</strong>. La ${T('inducción')} de la notocorda sobre el ectodermo dorsal es el primer «encendido» del programa neural: sin una gastrulación correcta, no hay sistema nervioso.</p>`
+  },
+  {
+    name:"Neurulación", time:"Semana 3–4", phase:"Néurula", svg:"neurulacion", animatable:true,
+    lead:"El ectodermo se pliega y se cierra sobre sí mismo formando el tubo neural.",
+    body:`<p>Inducido por la notocorda, el ectodermo dorsal se engrosa en la ${T('placa neural')} (~125.000 neuroblastos). Esta se invagina en el ${T('surco neural')}, flanqueado por los ${T('pliegues neurales')}, que se elevan y fusionan para cerrar el ${T('tubo neural')}. El cierre se completa por los ${T('neuroporos')}: el dorsal hacia el día 25 y el caudal hacia el día 27.</p>
+          <p>La porción anterior del tubo formará el encéfalo y la posterior, la médula. En los bordes de los pliegues queda la ${T('cresta neural')}, que migrará para originar el SNP.</p>
+          <div class="sub-note"><strong>Defectos del tubo neural (concepto):</strong> un cierre defectuoso produce ${T('disrafia')}s — <em>anencefalia</em> (falla cefálica), <em>espina bífida</em> (falla caudal) o <em>craneorraquisquisis</em> (falla completa, incompatible con la vida).</div>`,
+    neuro:`<p>La neurulación fija la <strong>organización segmentaria</strong> del SNC: la médula se ordenará en 31 ${T('mielómero')}s conectados con la periferia. El eje antero-posterior del tubo prefigura la jerarquía cerebro–médula del adulto.</p>`
+  },
+  {
+    name:"Vesículas encefálicas", time:"Semana 4–6", phase:"Embrión", svg:"vesiculas",
+    lead:"El mapa embrionario ya es el mapa del cerebro adulto.",
+    body:`<p>El extremo cefálico del tubo se dilata en tres vesículas primarias —${T('prosencéfalo')}, ${T('mesencéfalo')} y ${T('rombencéfalo')}— que, mediante flexuras, se subdividen en cinco secundarias:</p>
+          <p>· ${T('prosencéfalo')} → ${T('telencéfalo')} (hemisferios y corteza) + ${T('diencéfalo')} (tálamo, hipotálamo, subtálamo, epitálamo)<br>
+             · ${T('mesencéfalo')} → mesencéfalo (tronco superior; no se divide)<br>
+             · ${T('rombencéfalo')} → ${T('metencéfalo')} (protuberancia + cerebelo) + ${T('mielencéfalo')} (bulbo)</p>`,
+    neuro:`<p>El <strong>telencéfalo</strong> aloja lo más complejo (lenguaje, control ejecutivo, decisiones); el <strong>diencéfalo</strong> regula el relevo sensorial y la homeostasis; tronco y cerebelo sostienen funciones vitales y motoras. La malformación severa de estas vesículas (p. ej. anencefalia, holoprosencefalia) compromete gravemente la cognición.</p>`
+  },
+  {
+    name:"Proliferación, migración y diferenciación", time:"Mes 2–6", phase:"Néurula / feto", svg:"migracion",
+    lead:"Fabricar las neuronas, llevarlas a su sitio y darles forma.",
+    body:`<p><strong>Proliferación:</strong> las células madre de la ${T('zona ventricular')} se dividen a ritmos de hasta ~500.000/min; las neuronas del córtex se forman entre la 5.ª semana y el 5.º mes.</p>
+          <p><strong>Migración:</strong> los ${T('neuroblasto')}s ascienden guiados por la ${T('glía radial')} (Rakic). La corteza se ensambla «de dentro afuera»: las primeras neuronas ocupan la capa VI (profunda) y las últimas la capa I (superficial), hasta completar sus seis capas.</p>
+          <p><strong>${T('diferenciación')}:</strong> ya asentadas, desarrollan axón —con su ${T('cono de crecimiento')}, descrito por Cajal— y árbol dendrítico, adquiriendo forma y función definitivas.</p>`,
+    neuro:`<p>Los errores aquí explican trastornos del neurodesarrollo: proliferación alterada → ${T('microcefalia')} / macrocefalia; migración alterada → ${T('lisencefalia')}, microgiria, heterotopias; diferenciación pobre → árbol dendrítico y espinas reducidas (asociadas a discapacidad intelectual). La microgiria perisilviana izquierda y la pérdida de asimetría del plano temporal se han vinculado a la <em>dislexia</em> (Galaburda).</p>`
+  },
+  {
+    name:"Sinaptogénesis y poda", time:"Perinatal y postnatal temprano", phase:"Feto / recién nacido", svg:"sinaptogenesis",
+    lead:"Conectar en exceso… y luego esculpir. Menos es más.",
+    body:`<p>Las neuronas supervivientes establecen sinapsis de forma masiva (${T('sinaptogénesis')}), guiadas por moléculas de adhesión (cadherinas, integrinas, netrinas, agrina) y por quimiotropismo.</p>
+          <p>El sistema produce muchas más neuronas y sinapsis de las necesarias: entre el 20% y el 80% se eliminan por ${T('apoptosis')}. Sobreviven las que logran conexiones funcionales, en una competencia por factores tróficos (${T('neurotropinas')}: NGF, BDNF; Levi-Montalcini). La poda afina el circuito.</p>`,
+    neuro:`<p>La poda depende de la <strong>experiencia</strong>: el enriquecimiento ambiental potencia la sinaptogénesis y la deprivación la atrofia. Aquí se asienta la ${T('plasticidad')} que hará posible el aprendizaje y, ante una lesión temprana, la recuperación funcional —mayor cuanto menor es la edad—.</p>`
+  }
+];
+
+/* ============================================================================
+   4) LÓGICA DE LA INTERFAZ
+   ============================================================================ */
+let current = 0;
+
+const card     = document.getElementById('stageCard');
+const tlEl      = document.getElementById('timeline');
+const prevBtn  = document.getElementById('prevBtn');
+const nextBtn  = document.getElementById('nextBtn');
+const prevTtl  = document.getElementById('prevTitle');
+const nextTtl  = document.getElementById('nextTitle');
+
+/* --- construir línea de tiempo --- */
+STAGES.forEach((s,i)=>{
+  const node=document.createElement('button');
+  node.className='tl-node'; node.dataset.idx=i;
+  node.innerHTML=`<span class="tl-dot"></span><span class="tl-time">${s.time}</span><span class="tl-name">${s.name}</span>`;
+  node.addEventListener('click',()=>goTo(i));
+  tlEl.appendChild(node);
+});
+
+/* --- leyenda de capas (se reutiliza en etapas con color germinal) --- */
+function legendHTML(){
+  return `<div class="legend">
+    <span><i style="background:var(--ecto)"></i>ectodermo</span>
+    <span><i style="background:var(--meso)"></i>mesodermo</span>
+    <span><i style="background:var(--endo)"></i>endodermo</span>
+    <span><i style="background:var(--crest)"></i>cresta neural</span>
+  </div>`;
+}
+const showLegendFor = ['gastrulacion','neurulacion','vesiculas'];
+
+/* --- renderizar una etapa --- */
+function render(){
+  const s=STAGES[current];
+  const playBtn = s.animatable ? `<button class="play-btn" id="playBtn">▶ animar cierre</button>` : '';
+  const legend  = showLegendFor.includes(s.svg) ? legendHTML() : '';
+  card.innerHTML=`
+    <div class="stage-grid">
+      <div class="stage-text">
+        <div class="stage-meta">
+          <span class="chip time">${s.time}</span>
+          <span class="chip">${s.phase}</span>
+          <span class="stage-num">Etapa ${current+1} / ${STAGES.length}</span>
+        </div>
+        <h2>${s.name}</h2>
+        <p class="lead">${s.lead}</p>
+        ${s.body}
+      </div>
+      <figure class="stage-figure">
+        ${playBtn}
+        ${DIAGRAMS[s.svg]}
+        ${legend}
+        <figcaption class="fig-caption">Esquema orientativo, no a escala.</figcaption>
+      </figure>
+    </div>
+    <div class="neuro-box">
+      <div class="nb-head">◆ Aplicación neurocognitiva</div>
+      ${s.neuro}
+    </div>`;
+
+  // estado de la línea de tiempo
+  [...tlEl.children].forEach((n,i)=>n.classList.toggle('active', i===current));
+  // navegación
+  prevBtn.disabled = current===0;
+  nextBtn.disabled = current===STAGES.length-1;
+  prevTtl.textContent = current>0 ? STAGES[current-1].name : '—';
+  nextTtl.textContent = current<STAGES.length-1 ? STAGES[current+1].name : '—';
+
+  // re-enganchar términos y animación
+  bindTerms();
+  if(s.animatable) bindNeurulationAnim();
+}
+
+function goTo(i){
+  current=Math.max(0,Math.min(STAGES.length-1,i));
+  render();
+  // centrar el nodo activo en la timeline (móvil)
+  tlEl.children[current].scrollIntoView({behavior:'smooth',inline:'center',block:'nearest'});
+}
+prevBtn.addEventListener('click',()=>goTo(current-1));
+nextBtn.addEventListener('click',()=>goTo(current+1));
+document.addEventListener('keydown',e=>{
+  if(e.key==='ArrowRight') goTo(current+1);
+  if(e.key==='ArrowLeft')  goTo(current-1);
+});
+
+/* --- animación del cierre del tubo neural --- */
+function bindNeurulationAnim(){
+  const btn=document.getElementById('playBtn'); if(!btn) return;
+  btn.addEventListener('click',()=>{
+    const lf=document.getElementById('leftFold'), rf=document.getElementById('rightFold');
+    const cl=document.getElementById('crestL'), cr=document.getElementById('crestR');
+    const lbl=document.getElementById('neurLabel');
+    if(!lf) return;
+    // 1) pliegues se elevan
+    lf.setAttribute('d','M120,205 Q150,140 195,150');
+    rf.setAttribute('d','M280,205 Q250,140 205,150');
+    cl.setAttribute('cx','190'); cl.setAttribute('cy','148');
+    cr.setAttribute('cx','210'); cr.setAttribute('cy','148');
+    lbl.textContent='los pliegues se elevan…';
+    // 2) se cierra el tubo + migra la cresta
+    setTimeout(()=>{
+      lf.setAttribute('d','M120,205 Q160,120 200,120');
+      rf.setAttribute('d','M280,205 Q240,120 200,120');
+      cl.setAttribute('cx','320'); cl.setAttribute('cy','118');
+      cr.setAttribute('cx','320'); cr.setAttribute('cy','118');
+      lbl.textContent='tubo neural cerrado · cresta migra →';
+    },900);
+    // 3) reset
+    setTimeout(()=>{
+      lf.setAttribute('d','M120,205 Q150,205 175,205');
+      rf.setAttribute('d','M225,205 Q250,205 280,205');
+      cl.setAttribute('cx','175'); cl.setAttribute('cy','205');
+      cr.setAttribute('cx','225'); cr.setAttribute('cy','205');
+      lbl.textContent='placa neural (corte transversal)';
+    },3200);
+  });
+}
+
+/* ============================================================================
+   5) GLOSARIO (modal + popover inline)
+   ============================================================================ */
+const glossList=document.getElementById('glossList');
+Object.keys(GLOSSARY).sort((a,b)=>a.localeCompare(b,'es')).forEach(k=>{
+  const item=document.createElement('div'); item.className='gloss-item';
+  item.innerHTML=`<dt>${k}</dt><dd>${GLOSSARY[k]}</dd>`;
+  glossList.appendChild(item);
+});
+const overlay=document.getElementById('glossOverlay');
+document.getElementById('glossFab').addEventListener('click',()=>overlay.classList.add('open'));
+document.getElementById('glossClose').addEventListener('click',()=>overlay.classList.remove('open'));
+overlay.addEventListener('click',e=>{ if(e.target===overlay) overlay.classList.remove('open'); });
+
+const pop=document.getElementById('popover');
+function bindTerms(){
+  document.querySelectorAll('.term').forEach(el=>{
+    el.addEventListener('click',ev=>{
+      const key=el.dataset.term.toLowerCase();
+      const def=GLOSSARY[key];
+      if(!def) return;
+      pop.innerHTML=`<b>${el.dataset.term}</b>${def}`;
+      const r=el.getBoundingClientRect();
+      pop.style.left=(r.left+r.width/2+window.scrollX)+'px';
+      pop.style.top =(r.top+window.scrollY-8)+'px';
+      pop.classList.add('show');
+      ev.stopPropagation();
+    });
+  });
+}
+document.addEventListener('click',()=>pop.classList.remove('show'));
+
+/* ============================================================================
+   6) MODO CLARO / OSCURO  (preferencia inicial según el sistema)
+   ============================================================================ */
+const root=document.documentElement;
+const icon=document.getElementById('themeIcon');
+const label=document.getElementById('themeLabel');
+function setTheme(mode){
+  if(mode==='dark'){ root.setAttribute('data-theme','dark'); icon.textContent='☀'; label.textContent='Claro'; }
+  else { root.removeAttribute('data-theme'); icon.textContent='◐'; label.textContent='Oscuro'; }
+}
+// arranque: respeta la preferencia del sistema (no usamos almacenamiento del navegador)
+setTheme(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+document.getElementById('themeToggle').addEventListener('click',()=>{
+  setTheme(root.hasAttribute('data-theme') ? 'light' : 'dark');
+  render(); // re-render para que los SVG tomen los nuevos colores
+});
+
+/* ---- primer render ---- */
+render();
+</script>
+</body>
+</html>
