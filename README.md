@@ -13,15 +13,23 @@ En la misma red wifi, los estudiantes pueden entrar por la dirección que muestr
 
 ## Publicarla en internet
 
-Sirve cualquier alojamiento de Node.js **con disco permanente**, un solo proceso y HTTPS. `render.yaml` trae la configuración para Render (plan de pago): *New → Blueprint*, elige este repositorio y escribe tu contraseña (mínimo 10 caracteres) cuando la pida.
+`render.yaml` trae la configuración para el **plan gratuito** de Render: *New → Blueprint*, elige este repositorio y escribe tu contraseña (mínimo 10 caracteres) cuando la pida.
+
+El plan gratuito se duerme tras un rato sin visitas y **borra los datos** al dormirse o reiniciarse. Rutina para cada clase:
+
+1. Unos minutos antes, abre `/docente` (tarda cerca de un minuto en despertar) y restaura tu copia en **Cursos → Copia de seguridad**. Los códigos de los estudiantes vuelven a ser los mismos.
+2. Mantén el panel abierto durante la clase.
+3. Al terminar, descarga las notas y una copia nueva **antes de cerrar**.
+
+Para no depender de las copias, usa un alojamiento de Node.js con disco permanente, un solo proceso y HTTPS.
+
+En **Moodle**, añade un recurso *URL* con la dirección de la plataforma y configúralo para abrirse en una ventana nueva (incrustado no funciona).
 
 | Variable | Para qué |
 |---|---|
 | `CLAVE_DOCENTE` | Contraseña del panel. Si falta, se genera una y se guarda en `data/`. |
 | `CARPETA_DATOS` | Dónde se guardan los datos. Por defecto, `data/`. |
 | `PORT` | Puerto. Por defecto, 3000. |
-
-Después de cada clase, descarga una copia en **Cursos → Copia de seguridad**.
 
 ## Fases de una clase
 

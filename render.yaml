@@ -1,20 +1,16 @@
-# Despliegue en Render (https://render.com). El disco conserva cursos y notas;
-# requiere un plan de pago. Sin disco, los datos se pierden en cada reinicio.
+# Despliegue GRATUITO en Render (https://render.com).
+# Este plan no tiene disco: al reiniciarse o dormirse se borran los datos.
+# Descarga una copia en Cursos → Copia de seguridad y restáurala antes de cada clase.
+# Con un plan de pago puedes añadir un disco y apuntar CARPETA_DATOS a él.
 services:
   - type: web
     name: tbl-embriologia
     runtime: node
-    plan: starter
+    plan: free
     buildCommand: "true"
     startCommand: node server.js
     envVars:
       - key: NODE_VERSION
         value: "22"
-      - key: CARPETA_DATOS
-        value: /var/data
       - key: CLAVE_DOCENTE
         sync: false # Render te la pide al crear el servicio
-    disk:
-      name: datos
-      mountPath: /var/data
-      sizeGB: 1
