@@ -1,0 +1,53 @@
+# Clase TBL
+
+Plataforma de Aprendizaje Basado en Equipos con vigilancia durante las pruebas. Incluye una actividad de neuroembriología y un curso de prueba para ensayar.
+
+## Probarla en tu computador
+
+1. Instala [Node.js](https://nodejs.org) (versión 20 o posterior).
+2. Descarga este repositorio y, dentro de la carpeta, ejecuta `node server.js`. No hay que instalar nada más.
+3. Abre `http://localhost:3000/docente`. La contraseña aparece en la terminal.
+4. En **Cursos → Ver códigos** están los códigos de los estudiantes. Para hacer de estudiante, usa otro navegador o una ventana de incógnito en `http://localhost:3000`.
+
+En la misma red wifi, los estudiantes pueden entrar por la dirección que muestra la terminal. Muchas redes universitarias impiden que los equipos se vean entre sí; en ese caso hay que publicarla en internet.
+
+## Publicarla en internet
+
+Sirve cualquier alojamiento de Node.js **con disco permanente**, un solo proceso y HTTPS. `render.yaml` trae la configuración para Render (plan de pago): *New → Blueprint*, elige este repositorio y escribe tu contraseña (mínimo 10 caracteres) cuando la pida.
+
+| Variable | Para qué |
+|---|---|
+| `CLAVE_DOCENTE` | Contraseña del panel. Si falta, se genera una y se guarda en `data/`. |
+| `CARPETA_DATOS` | Dónde se guardan los datos. Por defecto, `data/`. |
+| `PORT` | Puerto. Por defecto, 3000. |
+
+Después de cada clase, descarga una copia en **Cursos → Copia de seguridad**.
+
+## Fases de una clase
+
+| Fase | Qué pasa |
+|---|---|
+| Inicio | Material de preparación y equipo |
+| Prueba individual (iRAT) | Cada quien responde; preguntas barajadas |
+| Prueba en equipo (tRAT) | Mismas preguntas, respuesta inmediata: 4, 2, 1 o 0 puntos según el intento |
+| Apelaciones | Respuestas, explicaciones y argumentos de los equipos |
+| Casos | Todos los equipos resuelven los mismos casos |
+| Discusión | Las decisiones de todos los equipos se muestran a la vez |
+| Evaluación de pares | De 1 a 5; no entra en la nota |
+| Resultados | Nota ponderada |
+
+Quien no asistió aparece con 0 en lo individual y con la nota de su equipo en lo demás: revísalo antes de pasar las notas.
+
+## Qué hace la vigilancia y qué no
+
+**Sí:** exige pantalla completa; detecta cambio de pestaña o aplicación, clic en otra ventana, salida de pantalla completa, recarga y pérdida de conexión; tapa las preguntas y te avisa con nombre, motivo y duración; bloquea copiar, pegar y clic derecho; pone el nombre del estudiante de fondo; permite un solo dispositivo por persona. Las respuestas correctas no se envían al navegador durante la prueba.
+
+**No:** ningún sitio web puede impedir que alguien salga, ni ver un segundo teléfono, una foto o a quien está al lado. Alguien con conocimientos técnicos podría falsear los avisos. Las capturas de pantalla casi nunca se detectan. En iPhone no hay pantalla completa: se detecta el cambio de aplicación, y el panel lo indica. Para exámenes de mucho peso, añade [Safe Exam Browser](https://safeexambrowser.org) y vigilancia presencial.
+
+Una salida es un indicio, no una prueba: una notificación o una llamada también la provocan. Si alguien usa lector de pantalla u otra ayuda técnica, abre su tarjeta y pulsa **Quitar vigilancia**.
+
+Los límites (3 salidas o más de 30 segundos fuera) se cambian en [`politica.js`](politica.js).
+
+## Desarrollo
+
+`npm test` ejecuta las pruebas. `lib/tbl.js` contiene las reglas; `server.js`, las rutas y los avisos en vivo; `public/`, las pantallas.

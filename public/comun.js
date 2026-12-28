@@ -1,0 +1,52 @@
+export const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+export const parrafos = t => esc(t).replaceAll('\n', '<br>');
+export const $ = s => document.querySelector(s);
+
+export async function api(ruta, datos) {
+  let r;
+  try {
+    r = await fetch(ruta, datos === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(datos), keepalive: JSON.stringify(datos).length < 50000 });
+  } catch { throw Object.assign(new Error('Sin conexión. Tu último cambio no se guardó; inténtalo de nuevo.'), { red: true }); }
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(d.error || 'Algo falló. Inténtalo de nuevo.'), { estado: r.status, entrar: d.entrar });
+  return d;
+}
+
+/* Repinta sin perder el campo activo, el cursor ni lo ya escrito. */
+export function pintar(nodo, html) {
+  if (nodo._html === html) return;
+  const a = document.activeElement, id = nodo.contains(a) ? a.id : '';
+  const sel = id && 'selectionStart' in a ? [a.selectionStart, a.selectionEnd] : null;
+  const textos = Object.fromEntries([...nodo.querySelectorAll('textarea[id],input[type=text][id]')].map(x => [x.id, x.value]));
+  const abiertos = [...nodo.querySelectorAll('details[open][id]')].map(x => x.id);
+  nodo.innerHTML = nodo._html = html;
+  for (const [k, v] of Object.entries(textos)) { const x = document.getElementById(k); if (x && x.dataset.conservar !== undefined) x.value = v; }
+  abiertos.forEach(k => document.getElementById(k)?.setAttribute('open', ''));
+  const nuevo = id && document.getElementById(id);
+  if (nuevo) { nuevo.focus({ preventScroll: true }); if (sel && sel[0] != null) try { nuevo.setSelectionRange(...sel); } catch { /* no aplica */ } }
+}
+
+export function brindis(texto, tipo = '') {
+  let z = $('#brindis');
+  if (!z) { z = document.createElement('div'); z.id = 'brindis'; z.setAttribute('role', 'status'); z.setAttribute('aria-live', 'polite'); document.body.append(z); }
+  const d = document.createElement('div');
+  d.className = 'brindis ' + tipo; d.textContent = texto; z.append(d);
+  setTimeout(() => d.remove(), tipo === 'alerta' ? 9000 : 4500);
+}
+
+let fin = null;
+export function fijarReloj(restante) { fin = restante == null ? null : performance.now() + restante; marcar(); }
+function marcar() {
+  const r = $('#reloj'); if (!r) return;
+  if (fin == null) { r.hidden = true; return; }
+  const s = Math.max(0, Math.ceil((fin - performance.now()) / 1000));
+  r.hidden = false;
+  r.textContent = s ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : 'Se acabó el tiempo';
+  r.classList.toggle('poco', s <= 60);
+}
+setInterval(marcar, 500);
+
+export const NOMBRE_FASE = {
+  espera: 'Inicio', irat: 'Prueba individual', trat: 'Prueba en equipo', apelaciones: 'Apelaciones',
+  aplicacion: 'Casos', revelar: 'Discusión', pares: 'Evaluación de pares', fin: 'Resultados'
+};

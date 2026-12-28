@@ -1,0 +1,207 @@
+import { $, esc, parrafos, api, pintar, brindis, fijarReloj, NOMBRE_FASE } from './comun.js';
+
+const app = $('#app'), barra = $('#barra');
+let datos = null, pagina = { nombre: 'clases' }, vivo = null, fuente = null, pestana = 'vigilancia', abierto = null, confirmar = null;
+let vistos = null, sonido = localStorage.getItem('sonido') !== 'no', audio = null, sinVer = 0;
+
+const pedir = (ruta, d) => api('/api/docente/' + ruta, d).catch(e => { if (e.entrar) entrada(); throw e; });
+const num = (x, d = 0) => x == null ? '–' : x.toLocaleString('es', { maximumFractionDigits: d });
+const hora = t => new Date(t).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+const fecha = t => new Date(t).toLocaleDateString('es', { day: 'numeric', month: 'short', year: 'numeric' });
+
+/* ==================== ALERTAS ==================== */
+const MOTIVO = {
+  pestana: 'cambió de pestaña o aplicación', ventana: 'hizo clic fuera de la ventana', pantalla: 'salió de pantalla completa', recarga: 'recargó o cerró la página',
+  desconexion: 'perdió la conexión', copiar: 'intentó copiar', pegar: 'intentó pegar', menu: 'usó el clic derecho', captura: 'intentó capturar la pantalla',
+  atajo: 'usó un atajo bloqueado', imprimir: 'intentó imprimir', dispositivo: 'entró desde otro dispositivo'
+};
+const DECISION = { registrar: 'fugaz', avisar: 'advertencia', bloquear: 'bloqueo' };
+function pitar() {
+  if (!sonido) return;
+  try {
+    audio ??= new AudioContext(); audio.resume();
+    [0, .18].forEach(t => { const o = audio.createOscillator(), g = audio.createGain(); o.frequency.value = 880; g.gain.setValueAtTime(.15, audio.currentTime + t); g.gain.exponentialRampToValueAtTime(.001, audio.currentTime + t + .15); o.connect(g).connect(audio.destination); o.start(audio.currentTime + t); o.stop(audio.currentTime + t + .16); });
+  } catch { /* el navegador exige un clic previo */ }
+}
+const alumnosDe = v => v.equipos.flatMap(e => e.alumnos.map(a => ({ ...a, equipo: e.nombre })));
+function revisarAlertas() {
+  const todos = alumnosDe(vivo).flatMap(a => a.incidentes.map(i => ({ a, i }))), ids = new Set();
+  todos.forEach(({ i }) => { ids.add(i.id); if (i.accion === 'bloquear') ids.add(i.id + 'b'); });
+  if (vistos) {
+    let grave = false;
+    for (const { a, i } of todos) {
+      if (!vistos.has(i.id)) {
+        brindis(`${a.nombre} (${a.equipo}) ${MOTIVO[i.motivo]}`, i.tipo === 'intento' ? '' : 'alerta');
+        if (i.tipo !== 'intento') grave = true;
+      } else if (i.accion === 'bloquear' && !vistos.has(i.id + 'b')) { brindis(`${a.nombre} quedó en bloqueo`, 'alerta'); grave = true; }
+    }
+    if (grave) {
+      pitar();
+      if (document.hidden) { sinVer++; document.title = `(${sinVer}) Aviso · Clase TBL`; }
+    }
+  }
+  vistos = ids;
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { sinVer = 0; document.title = 'Docente · Clase TBL'; } });
+
+/* ==================== CLASE EN VIVO ==================== */
+function estado(a) {
+  if (a.bloqueado) return ['bloqueado', 'Bloqueado'];
+  if (a.fuera) return ['fuera', 'Fuera ahora'];
+  if (!a.enLinea) return ['off', 'Sin conectar'];
+  if (vivo.vigilada && a.exento) return ['', 'Sin vigilancia'];
+  if (vivo.vigilada && !a.dentro) return ['espera', 'Aún no entra'];
+  return ['ok', vivo.vigilada ? 'En la prueba' : 'Conectado'];
+}
+const salidas = a => a.incidentes.filter(i => i.tipo === 'salida' && i.accion !== 'registrar');
+function tarjeta(a) {
+  const [clase, texto] = estado(a), s = salidas(a), fuera = s.reduce((t, i) => t + (i.segundos || 0), 0);
+  const avance = vivo.fase === 'irat' ? (a.entregado ? 'entregó' : `${a.respondidas}/${vivo.total}`) : vivo.fase === 'pares' ? `evaluó a ${a.evaluo}` : '';
+  return `<li class="al ${clase}"><button class="al-cab" data-a="abrir" data-id="${a.id}" aria-expanded="${abierto === a.id}"><strong>${esc(a.nombre)}</strong><span class="est">${texto}</span>
+    <small>${[avance, s.length ? `${s.length} ${s.length === 1 ? 'salida' : 'salidas'}, ${num(fuera)} s` : '', a.avisos.monitores ? 'dos monitores' : '', a.avisos.sinPantalla ? 'sin pantalla completa' : ''].filter(Boolean).join(' · ')}</small></button>
+    ${a.bloqueado ? `<button class="principal" data-a="alumno" data-id="${a.id}" data-v="desbloquear">Desbloquear</button>` : ''}
+    ${abierto === a.id ? `<div class="al-det">${a.incidentes.length ? `<ol>${a.incidentes.toReversed().map(i => `<li><time>${hora(i.t)}</time> ${MOTIVO[i.motivo]}${i.veces ? ` (${i.veces} veces)` : ''}${i.segundos != null ? `, ${num(i.segundos)} s` : ''}${i.accion ? ` <em class="${i.accion}">${DECISION[i.accion]}</em>` : ''}</li>`).join('')}</ol>` : '<p>Sin incidentes.</p>'}
+      ${vivo.cerrada ? '' : `${vivo.vigilada && !a.bloqueado && !a.exento ? `<button data-a="alumno" data-id="${a.id}" data-v="bloquear">Bloquear</button>` : ''}<button data-a="alumno" data-id="${a.id}" data-v="${a.exento ? 'vigilar' : 'eximir'}">${a.exento ? 'Volver a vigilar' : 'Quitar vigilancia'}</button>`}</div>` : ''}</li>`;
+}
+const PESTANAS = {
+  vigilancia: v => `<div class="equipos">${v.equipos.map(e => `<section class="eq"><h2>${esc(e.nombre)}</h2><p class="nota">${[v.fase === 'trat' ? `${e.resueltas}/${v.total} resueltas` : '', v.fase === 'aplicacion' ? `${e.casos}/${v.totalCasos} casos` : '', e.portavoz && ['trat', 'aplicacion', 'apelaciones'].includes(v.fase) ? `portavoz: ${esc(e.portavoz)}` : ''].filter(Boolean).join(' · ')}</p><ul>${e.alumnos.map(tarjeta).join('')}</ul></section>`).join('')}</div>`,
+  preguntas: v => `<p class="nota">Las barras muestran la prueba individual. Esta vista tiene las respuestas correctas: no la proyectes durante la prueba.</p>${v.preguntas.map((p, i) => { const ok = p.respondieron ? p.conteo[p.correcta] / p.respondieron * 100 : null; return `<section class="hoja"><p class="cuenta">Pregunta ${i + 1} · ${ok == null ? 'sin respuestas' : `${num(ok)}% acierto individual`}${p.intentaron ? ` · ${p.alPrimero} de ${p.intentaron} equipos al primer intento` : ''}</p><h2 class="enunciado">${parrafos(p.texto)}</h2>${p.opciones.map(o => { const n = p.conteo[o.id], w = p.respondieron ? n / p.respondieron * 100 : 0; return `<div class="dist ${o.id === p.correcta ? 'bien' : ''}"><span>${esc(o.texto)}${o.id === p.correcta ? ' <em>Correcta</em>' : ''}</span><i><b style="width:${w}%"></b></i><small>${n}</small></div>`; }).join('')}</section>`; }).join('')}`,
+  apelaciones: v => v.apelaciones.length ? v.apelaciones.map(x => `<section class="hoja"><p class="cuenta">${esc(x.equipo)} · Pregunta ${x.numero} · escrita por ${esc(x.por)}</p><p>${parrafos(x.texto)}</p>${x.estado === 'pendiente' ? '' : `<p><strong>${x.estado === 'aceptada' ? 'Aceptada' : 'Rechazada'}</strong></p>`}<button class="${x.estado === 'pendiente' ? 'principal' : ''}" data-a="apelacion" data-id="${x.id}" data-v="1" ${x.estado === 'aceptada' ? 'disabled' : ''}>Aceptar</button> <button data-a="apelacion" data-id="${x.id}" data-v="" ${x.estado === 'rechazada' ? 'disabled' : ''}>Rechazar</button></section>`).join('') + '<p class="nota">Al aceptar, el equipo y cada integrante reciben la pregunta como correcta.</p>' : '<p class="vacio">Las apelaciones de los equipos aparecerán aquí.</p>',
+  casos: v => v.casos.map((p, i) => `<section class="hoja"><p class="cuenta">Caso ${i + 1}</p><h2 class="enunciado">${parrafos(p.texto)}</h2>${p.opciones.map(o => `<div class="revela ${o.id === p.correcta ? 'bien' : ''}"><p>${esc(o.texto)}${o.id === p.correcta ? ' <em>Correcta</em>' : ''}</p>${p.equipos.filter(e => e.oid === o.id).map(e => `<p class="voto"><strong>${esc(e.equipo)}</strong>${e.texto ? ': ' + parrafos(e.texto) : ''}</p>`).join('')}</div>`).join('')}</section>`).join('') || '<p class="vacio">Esta actividad no tiene casos.</p>',
+  notas: v => `<p><a class="boton" href="/api/docente/notas.csv?id=${v.id}">Descargar notas</a> <a class="boton" href="/api/docente/incidentes.csv?id=${v.id}">Descargar registro de salidas</a></p><div class="tabla"><table><thead><tr><th>Estudiante</th><th>Equipo</th><th>Individual</th><th>En equipo</th><th>Casos</th><th>Nota / ${v.config.notaMaxima}</th><th>Pares</th><th>Salidas</th></tr></thead><tbody>${alumnosDe(v).map(a => `<tr><td>${esc(a.nombre)}${a.comentarios.filter(c => c.comentario).map(c => `<small>${esc(c.de)}: ${esc(c.comentario)}</small>`).join('')}</td><td>${esc(a.equipo)}</td><td>${num(a.notas.irat)}%</td><td>${num(a.notas.trat)}%</td><td>${a.notas.app == null ? '–' : num(a.notas.app) + '%'}</td><td><strong>${num(a.notas.final, 1)}</strong></td><td>${num(a.notas.pares, 1)}</td><td>${a.incidentes.filter(i => i.tipo === 'salida').length}</td></tr>`).join('')}</tbody></table></div>`
+};
+const ROTULO = { vigilancia: 'Estudiantes', preguntas: 'Preguntas', apelaciones: 'Apelaciones', casos: 'Casos', notas: 'Notas' };
+function dibujarVivo() {
+  const v = vivo, k = v.fases.indexOf(v.fase), sig = v.fases[k + 1], todos = alumnosDe(v), dentro = todos.filter(a => a.enLinea).length;
+  const n = { fuera: todos.filter(a => a.fuera).length, bloq: todos.filter(a => a.bloqueado).length, pend: v.apelaciones.filter(x => x.estado === 'pendiente').length };
+  const dest = confirmar?.fase;
+  pintar(app, `<div class="cab"><div><h1>${esc(v.titulo)}</h1><p>${esc(v.curso)} · ${dentro} de ${todos.length} conectados${n.fuera ? ` · <strong class="rojo">${n.fuera} fuera</strong>` : ''}${n.bloq ? ` · <strong class="rojo">${n.bloq} en bloqueo</strong>` : ''}</p></div><span id="reloj" hidden></span></div>
+    ${v.cerrada ? '<p class="banda">Clase cerrada. Aún puedes ver resultados y resolver apelaciones.</p>' : `
+    <ol class="ruta">${v.fases.map((f, i) => `<li class="${i < k ? 'pasada' : ''}"><button data-a="pedirFase" data-f="${f}" ${f === v.fase ? 'aria-current="step" disabled' : ''}>${NOMBRE_FASE[f]}</button></li>`).join('')}</ol>
+    <div class="mandos">${dest ? `<span>¿Pasar a todos a <strong>${NOMBRE_FASE[dest]}</strong>?${v.fases.indexOf(dest) < k ? ' Es una fase anterior: puede que ya hayan visto respuestas.' : ''}</span><button class="principal" data-a="fase" data-f="${dest}">Sí, pasar</button><button data-a="cancelar">Cancelar</button>`
+      : confirmar?.cerrar ? '<span>¿Cerrar la clase? Los estudiantes dejarán de verla.</span><button class="principal" data-a="cerrar">Sí, cerrar</button><button data-a="cancelar">Cancelar</button>'
+      : `${sig ? `<button class="principal" data-a="pedirFase" data-f="${sig}">Pasar a: ${NOMBRE_FASE[sig]}</button>` : '<button class="principal" data-a="pedirCierre">Cerrar clase</button>'}
+      ${v.restante != null ? '<button data-a="tiempo" data-s="60">+1 minuto</button><button data-a="tiempo" data-s="300">+5 minutos</button>' : ''}
+      <button data-a="sonido" aria-pressed="${sonido}">Sonido: ${sonido ? 'sí' : 'no'}</button>${sig ? '<button data-a="pedirCierre">Cerrar clase</button>' : ''}`}</div>`}
+    <div class="pestanas" role="tablist">${Object.keys(PESTANAS).map(p => `<button role="tab" aria-selected="${p === pestana}" data-a="pestana" data-v="${p}">${ROTULO[p]}${p === 'apelaciones' && n.pend ? ` (${n.pend})` : ''}</button>`).join('')}</div>
+    <div>${PESTANAS[pestana](v)}</div>`);
+  fijarReloj(v.cerrada ? null : v.restante);
+}
+function abrirVivo(id) {
+  fuente?.close(); vistos = null; vivo = null;
+  pintar(app, '<p class="centro">Abriendo la clase…</p>');
+  fuente = new EventSource('/api/docente/vivo?id=' + encodeURIComponent(id));
+  let caida = false;
+  fuente.addEventListener('vista', e => {
+    const v = JSON.parse(e.data); if (!v) return ir('clases');
+    vivo = v; if (caida) { caida = false; brindis('Conexión recuperada.'); }
+    revisarAlertas(); dibujarVivo();
+  });
+  fuente.onerror = () => {
+    if (!caida) { caida = true; brindis('Se perdió la conexión: ahora mismo no recibes avisos. Reintentando…', 'alerta'); pitar(); }
+    if (fuente.readyState === EventSource.CLOSED) setTimeout(() => { if (pagina.nombre === 'vivo') pedir('datos').then(() => abrirVivo(id)).catch(() => {}); }, 3000);
+  };
+}
+
+/* ==================== PÁGINAS ==================== */
+const EJEMPLO = `1. ¿De qué capa germinal procede el sistema nervioso?
+a) Mesodermo
+*b) Ectodermo
+c) Endodermo
+> El ectodermo dorsal forma la placa neural.`;
+const borrar = (tipo, id) => confirmar?.borrar === id ? `<button class="peligro" data-a="borrar" data-t="${tipo}" data-id="${id}">Sí, borrar</button><button data-a="cancelar">Cancelar</button>` : `<button data-a="pedirBorrar" data-id="${id}">Borrar</button>`;
+const PAGINAS = {
+  clases: () => {
+    const abiertas = datos.sesiones.filter(s => !s.cerrada), viejas = datos.sesiones.filter(s => s.cerrada);
+    return `<h1>Clases</h1>${abiertas.map(s => `<section class="hoja fila"><div><h2>${esc(s.titulo)}</h2><p>${esc(s.curso)} · abierta</p></div><button class="principal" data-a="ir" data-n="vivo" data-id="${s.id}">Abrir panel</button></section>`).join('')}
+    <form class="hoja" data-f="sesion"><h2>Iniciar una clase</h2>
+      <div class="campos"><label>Curso<select name="cursoId" id="fc" required>${datos.cursos.map(c => `<option value="${c.id}">${esc(c.nombre)}</option>`).join('')}</select></label>
+      <label>Actividad<select name="actividadId" id="fa" required>${datos.actividades.map(a => `<option value="${a.id}">${esc(a.titulo)}</option>`).join('')}</select></label></div>
+      <fieldset><legend>Minutos por fase (0 = sin límite)</legend><div class="campos"><label>Individual<input type="number" name="minIrat" value="15" min="0" max="240"></label><label>En equipo<input type="number" name="minTrat" value="20" min="0" max="240"></label><label>Casos<input type="number" name="minApp" value="20" min="0" max="240"></label></div></fieldset>
+      <fieldset><legend>Peso en la nota</legend><div class="campos"><label>Individual<input type="number" name="pesoIrat" value="40" min="0" max="100"></label><label>En equipo<input type="number" name="pesoTrat" value="40" min="0" max="100"></label><label>Casos<input type="number" name="pesoApp" value="20" min="0" max="100"></label><label>Nota máxima<input type="number" name="notaMaxima" value="100" min="1" max="1000"></label></div></fieldset>
+      <fieldset><legend>Seguridad</legend><label class="casilla"><input type="checkbox" name="vigilarIrat" checked> Vigilar la prueba individual</label><label class="casilla"><input type="checkbox" name="vigilarTrat" checked> Vigilar la prueba en equipo</label><label class="casilla"><input type="checkbox" name="barajar" checked> Barajar preguntas y opciones (desmárcalo si usas «todas las anteriores»)</label></fieldset>
+      <button class="principal">Iniciar clase</button><p class="error" role="alert"></p></form>
+    ${viejas.length ? `<h2>Clases anteriores</h2>${viejas.map(s => `<section class="hoja fila"><div><strong>${esc(s.titulo)}</strong><p>${esc(s.curso)} · ${fecha(s.creada)} · ${s.alumnos} estudiantes</p></div><div><button data-a="ir" data-n="vivo" data-id="${s.id}">Ver resultados</button> ${borrar('sesion', s.id)}</div></section>`).join('')}` : ''}`;
+  },
+  actividades: () => `<div class="cab"><h1>Actividades</h1><button class="principal" data-a="ir" data-n="actividad">Nueva actividad</button></div>${datos.actividades.map(a => `<section class="hoja fila"><div><h2>${esc(a.titulo)}</h2><p>${a.rat.length} preguntas · ${a.casos.length} casos</p></div><div><button data-a="ir" data-n="actividad" data-id="${a.id}">Editar</button> ${borrar('actividad', a.id)}</div></section>`).join('') || '<p class="vacio">Crea tu primera actividad para poder iniciar una clase.</p>'}`,
+  actividad: ({ id }) => {
+    const a = datos.actividades.find(x => x.id === id) || { titulo: '', enlace: '', indicaciones: '', ratTexto: EJEMPLO, casosTexto: '' };
+    return `<h1>${id ? 'Editar actividad' : 'Nueva actividad'}</h1><form class="hoja" data-f="actividad"><input type="hidden" name="id" value="${id || ''}">
+      <label>Título<input type="text" name="titulo" value="${esc(a.titulo)}" maxlength="150" required></label>
+      <label>Indicaciones para los estudiantes<textarea name="indicaciones" rows="2">${esc(a.indicaciones)}</textarea></label>
+      <label>Enlace al material de preparación (opcional)<input type="text" name="enlace" value="${esc(a.enlace)}" placeholder="https://…"></label>
+      <div class="nota"><p>Puedes pegar las preguntas desde Word. Numera cada pregunta, pon las opciones con a) b) c), marca la correcta con <strong>*</strong> y, si quieres, añade la explicación con <strong>&gt;</strong>. Para una imagen, escribe <strong>imagen: https://…</strong> debajo de la pregunta.</p></div>
+      <label>Preguntas de la prueba (individual y en equipo)<textarea name="rat" class="codigo" rows="16" required>${esc(a.ratTexto)}</textarea></label>
+      <label>Casos de aplicación (opcional; la respuesta correcta también es opcional)<textarea name="casos" class="codigo" rows="10">${esc(a.casosTexto)}</textarea></label>
+      <button class="principal">Guardar actividad</button> <button type="button" data-a="ir" data-n="actividades">Cancelar</button><p class="error" role="alert"></p><p class="nota">Los cambios valen para las próximas clases; las ya iniciadas conservan sus preguntas.</p></form>`;
+  },
+  cursos: () => `<div class="cab"><h1>Cursos</h1><button class="principal" data-a="ir" data-n="curso">Nuevo curso</button></div>${datos.cursos.map(c => `<section class="hoja fila"><div><h2>${esc(c.nombre)}</h2><p>${c.alumnos.length} estudiantes · ${new Set(c.alumnos.map(a => a.equipo)).size} equipos</p></div><div><button data-a="ir" data-n="codigos" data-id="${c.id}">Ver códigos</button> <button data-a="ir" data-n="curso" data-id="${c.id}">Editar</button> ${borrar('curso', c.id)}</div></section>`).join('') || '<p class="vacio">Crea un curso y pega tu lista de estudiantes.</p>'}
+    <section class="hoja"><h2>Copia de seguridad</h2><p>Guarda cursos, actividades y resultados en un archivo. Contiene datos de tus estudiantes: guárdalo en un lugar privado.</p><a class="boton" href="/api/docente/respaldo">Descargar copia</a> <label class="boton">Restaurar copia<input type="file" id="archivo" accept=".json" hidden></label>${confirmar?.restaurar ? '<p>La copia reemplaza <strong>todo</strong> lo que hay ahora. <button class="peligro" data-a="restaurar">Sí, reemplazar</button> <button data-a="cancelar">Cancelar</button></p>' : ''}</section>`,
+  curso: ({ id }) => {
+    const c = datos.cursos.find(x => x.id === id);
+    return `<h1>${c ? 'Editar curso' : 'Nuevo curso'}</h1><form class="hoja" data-f="curso"><input type="hidden" name="id" value="${id || ''}">
+      <label>Nombre del curso<input type="text" name="nombre" value="${esc(c?.nombre)}" maxlength="100" required></label>
+      <label>Estudiantes, uno por línea: nombre; equipo<textarea name="lista" class="codigo" rows="14" placeholder="Ana Pérez; Equipo 1&#10;Luis Gómez; Equipo 1&#10;Marta Ruiz" required>${esc(c?.alumnos.map(a => `${a.nombre}; ${a.equipo}`).join('\n'))}</textarea></label>
+      <p class="nota">También puedes pegar dos columnas de Excel. A quien no tenga equipo se le asigna uno al azar.</p>
+      <label class="corto">Personas por equipo al azar<input type="number" name="tamano" value="5" min="2" max="12"></label>
+      <button class="principal">Guardar curso</button> <button type="button" data-a="ir" data-n="cursos">Cancelar</button><p class="error" role="alert"></p></form>`;
+  },
+  codigos: ({ id }) => {
+    const c = datos.cursos.find(x => x.id === id);
+    return `<div class="cab noimp"><h1>Códigos de ${esc(c.nombre)}</h1><button data-a="imprimir">Imprimir</button></div><p class="noimp">Cada código es personal y sirve todo el curso. Entrégalo en privado: quien lo tenga puede entrar con ese nombre. Los estudiantes entran en <strong>${esc(location.origin)}</strong>.</p><div class="recortes">${c.alumnos.map(a => `<div><strong>${esc(a.nombre)}</strong><small>${esc(a.equipo)}</small><b>${a.codigo}</b><small>${esc(location.host)}</small></div>`).join('')}</div>`;
+  }
+};
+function dibujar() {
+  const base = { actividad: 'actividades', curso: 'cursos', codigos: 'cursos', vivo: 'clases' }[pagina.nombre] || pagina.nombre;
+  barra.hidden = false;
+  pintar(barra, `<strong>Clase TBL</strong><nav>${[['clases', 'Clases'], ['actividades', 'Actividades'], ['cursos', 'Cursos']].map(([k, t]) => `<button data-a="ir" data-n="${k}" ${k === base ? 'aria-current="page"' : ''}>${t}</button>`).join('')}</nav><button data-a="salir">Salir</button>`);
+  if (pagina.nombre === 'vivo') { if (vivo) dibujarVivo(); } else pintar(app, PAGINAS[pagina.nombre](pagina));
+}
+async function ir(nombre, id) {
+  if (nombre !== 'vivo') { fuente?.close(); fuente = null; vivo = null; }
+  confirmar = null; datos = await pedir('datos');
+  pagina = { nombre, id }; app._html = null; dibujar(); scrollTo(0, 0);
+  if (nombre === 'vivo') { pestana = 'vigilancia'; abrirVivo(id); }
+}
+function entrada() {
+  fuente?.close(); fuente = null; barra.hidden = true; app._html = null;
+  pintar(app, '<form class="hoja entrada" data-f="entrar"><h1>Panel del docente</h1><label>Contraseña<input type="password" name="clave" autocomplete="current-password" required></label><button class="principal">Entrar</button><p class="error" role="alert"></p></form>');
+}
+
+/* ==================== ACCIONES ==================== */
+const enSesion = (ruta, d) => pedir('sesion/' + ruta, { id: vivo.id, ...d });
+let copia = null;
+const ACCIONES = {
+  ir: d => ir(d.n, d.id), salir: () => pedir('salir', {}).then(entrada), imprimir: () => print(),
+  pestana: d => { pestana = d.v; dibujar(); }, abrir: d => { abierto = abierto === d.id ? null : d.id; dibujar(); },
+  pedirFase: d => { confirmar = { fase: d.f }; dibujar(); }, pedirCierre: () => { confirmar = { cerrar: true }; dibujar(); },
+  pedirBorrar: d => { confirmar = { borrar: d.id }; dibujar(); }, cancelar: () => { confirmar = null; dibujar(); },
+  fase: d => { confirmar = null; return enSesion('fase', { fase: d.f }); }, cerrar: () => { confirmar = null; return enSesion('cerrar'); },
+  tiempo: d => enSesion('tiempo', { segundos: Number(d.s) }), alumno: d => enSesion('alumno', { alumno: d.id, accion: d.v }),
+  apelacion: d => enSesion('apelacion', { apelacion: d.id, aceptar: !!d.v }),
+  sonido: () => { sonido = !sonido; localStorage.setItem('sonido', sonido ? 'si' : 'no'); pitar(); dibujar(); },
+  borrar: d => pedir(d.t + '/borrar', { id: d.id }).then(() => ir(pagina.nombre)),
+  restaurar: () => pedir('restaurar', copia).then(() => { copia = null; brindis('Copia restaurada.'); return ir('cursos'); })
+};
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-a]');
+  if (b && !b.disabled) Promise.resolve(ACCIONES[b.dataset.a](b.dataset)).catch(x => brindis(x.message, 'alerta'));
+});
+document.addEventListener('change', async e => {
+  if (e.target.id !== 'archivo') return;
+  try { copia = JSON.parse(await e.target.files[0].text()); confirmar = { restaurar: true }; dibujar(); } catch { brindis('Ese archivo no se puede leer como copia de seguridad.', 'alerta'); }
+});
+const ENVIOS = {
+  entrar: d => api('/api/docente/entrar', d).then(() => ir('clases')),
+  sesion: d => pedir('sesion/crear', { cursoId: d.cursoId, actividadId: d.actividadId, config: { ...d, vigilarIrat: !!d.vigilarIrat, vigilarTrat: !!d.vigilarTrat, barajar: !!d.barajar } }).then(r => ir('vivo', r.id)),
+  actividad: d => pedir('actividad', d).then(() => { brindis('Actividad guardada.'); return ir('actividades'); }),
+  curso: d => pedir('curso', d).then(r => { brindis('Curso guardado.'); return ir('codigos', r.id); })
+};
+document.addEventListener('submit', async e => {
+  e.preventDefault();
+  const f = e.target, b = f.querySelector('button.principal'), err = f.querySelector('.error');
+  b.disabled = true; err.textContent = '';
+  try { await ENVIOS[f.dataset.f](Object.fromEntries(new FormData(f))); } catch (x) { err.textContent = x.message; } finally { b.disabled = false; }
+});
+setInterval(() => { if (vivo && !vivo.cerrada) pedir('latido', {}).catch(() => {}); }, 60000);
+ir('clases').catch(e => { if (!e.entrar) pintar(app, `<p class="centro">${esc(e.message)}</p>`); });

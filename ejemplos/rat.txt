@@ -1,0 +1,54 @@
+1. ¿Qué estructura induce al ectodermo dorsal a transformarse en placa neural?
+a) El endodermo
+*b) La notocorda
+c) El trofoblasto
+d) La cresta neural
+> La notocorda, eje mesodérmico, induce al ectodermo suprayacente a especializarse como tejido neural.
+
+2. ¿De qué capa germinal proceden las neuronas del sistema nervioso central?
+*a) Ectodermo
+b) Mesodermo
+c) Endodermo
+d) Trofoblasto
+> Todas las neuronas proceden del ectodermo. La microglía es la excepción entre las células del SNC: su origen es mesodérmico.
+
+3. Un cierre defectuoso del neuroporo caudal produce típicamente:
+a) Anencefalia
+b) Holoprosencefalia
+*c) Espina bífida
+d) Lisencefalia
+> La falla caudal del cierre produce espina bífida; la falla cefálica, anencefalia.
+
+4. ¿Cuál es la secuencia correcta de la neurulación?
+a) Tubo neural → surco neural → placa neural
+*b) Placa neural → surco y pliegues neurales → tubo neural
+c) Surco neural → cresta neural → placa neural
+d) Placa neural → tubo neural → surco neural
+> La placa se invagina en el surco, flanqueado por los pliegues, que se elevan y fusionan formando el tubo.
+
+5. El cerebelo y la protuberancia derivan de:
+a) Telencéfalo
+b) Diencéfalo
+*c) Metencéfalo
+d) Mielencéfalo
+> El rombencéfalo se divide en metencéfalo (protuberancia y cerebelo) y mielencéfalo (bulbo).
+
+6. ¿Cuál de las vesículas primarias NO se subdivide?
+a) Prosencéfalo
+*b) Mesencéfalo
+c) Rombencéfalo
+> El mesencéfalo se mantiene como tal y forma la porción superior del tronco encefálico.
+
+7. En la migración «de dentro afuera» de la corteza, las primeras neuronas de la placa cortical ocupan:
+a) La capa II
+b) La capa IV
+*c) La capa VI
+d) Todas las capas a la vez
+> Las primeras ocupan la capa VI (profunda) y las siguientes las atraviesan hacia la superficie, guiadas por la glía radial.
+
+8. La lisencefalia («cerebro liso») se debe principalmente a una alteración de:
+a) La gastrulación
+*b) La migración neuronal
+c) La mielinización
+d) La poda sináptica
+> Es un trastorno grave de la migración; en cambio, la proliferación deficiente produce microcefalia.

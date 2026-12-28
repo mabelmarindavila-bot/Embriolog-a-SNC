@@ -1,0 +1,235 @@
+import { $, esc, parrafos, api, pintar, brindis, fijarReloj, NOMBRE_FASE } from './comun.js';
+
+const app = $('#app'), barra = $('#barra'), cortina = $('#cortina');
+let vista = null, actual = 0, faseVista = '', fuente = null, confirmar = null;
+
+/* ==================== VIGILANCIA ====================
+   El navegador no permite retener a nadie en la página: lo que hacemos es
+   detectar la salida al instante, tapar las preguntas y avisar al servidor,
+   que deja de enviarlas hasta que el estudiante regresa. */
+let dentro = false;      // este navegador está en la prueba con el foco puesto
+let entrando = false;    // el cambio a pantalla completa provoca parpadeos de foco
+let ultimaPantalla = '';
+const raiz = document.documentElement;
+const pedirPantalla = raiz.requestFullscreen || raiz.webkitRequestFullscreen;
+const enPantalla = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+const activa = () => !!vista?.vigilancia?.activa;
+
+// Los avisos se envían en orden y se reintentan: si se corta la red, llegan al volver.
+const cola = []; let enviando = false;
+function avisar(ruta, datos = {}) { cola.push({ ruta, datos, t: performance.now() }); vaciar(); }
+async function vaciar() {
+  if (enviando) return; enviando = true;
+  while (cola.length) {
+    const { ruta, datos, t } = cola[0];
+    try { await api('/api/alumno/' + ruta, { ...datos, hace: performance.now() - t }); cola.shift(); }
+    catch (e) { if (e.red) { await new Promise(r => setTimeout(r, 2000)); continue; } cola.shift(); if (e.entrar) { cola.length = 0; pedirCodigo(); } }
+  }
+  enviando = false;
+}
+
+function salio(motivo) {
+  if (!activa() || !dentro || entrando) return;
+  dentro = false;
+  avisar('salida', { motivo });
+  dibujarCortina();
+}
+async function entrar() {
+  entrando = true;
+  let sinPantalla = !pedirPantalla;
+  if (pedirPantalla && !enPantalla()) {
+    try { await pedirPantalla.call(raiz, { navigationUI: 'hide' }); }
+    catch { entrando = false; brindis('Tu navegador no permitió la pantalla completa. Toca el botón otra vez.', 'alerta'); return; }
+  }
+  // En Chrome y Edge (con https) esto captura Esc y Alt+Tab; en otros simplemente no existe.
+  try { await navigator.keyboard?.lock?.(); } catch { /* no disponible */ }
+  await new Promise(r => setTimeout(r, 600));
+  entrando = false;
+  if (document.hidden || !document.hasFocus() || (!sinPantalla && !enPantalla())) { dibujarCortina(); return; }
+  dentro = true;
+  avisar('ingreso', { sinPantalla, monitores: !!window.screen.isExtended });
+  dibujarCortina();
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) salio('pestana'); else volver(); });
+window.addEventListener('blur', () => setTimeout(() => { if (!document.hasFocus()) salio('ventana'); }, 120));
+window.addEventListener('focus', () => volver());
+window.addEventListener('pagehide', () => salio('recarga'));
+for (const e of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(e, () => { if (!enPantalla() && pedirPantalla) salio('pantalla'); });
+// Si solo perdió el foco un instante y sigue en pantalla completa, continúa sin tener que pulsar nada.
+function volver() { if (activa() && !dentro && !entrando && enPantalla() && !document.hidden && document.hasFocus() && ultimaPantalla === 'fuera') entrar(); }
+
+const intento = (e, motivo) => { if (!activa()) return; e.preventDefault(); if (dentro) avisar('intento', { motivo }); };
+document.addEventListener('copy', e => intento(e, 'copiar'));
+document.addEventListener('cut', e => intento(e, 'copiar'));
+document.addEventListener('paste', e => intento(e, 'pegar'));
+document.addEventListener('contextmenu', e => intento(e, 'menu'));
+document.addEventListener('dragstart', e => { if (activa()) e.preventDefault(); });
+window.addEventListener('beforeprint', e => intento(e, 'imprimir'));
+document.addEventListener('keydown', e => {
+  const k = e.key.toLowerCase(), ctrl = e.ctrlKey || e.metaKey;
+  if (k === 'f12' || (ctrl && ['p', 's', 'u', 'f'].includes(k)) || (ctrl && e.shiftKey && ['i', 'j', 'c'].includes(k))) intento(e, 'atajo');
+});
+document.addEventListener('keyup', e => { if (e.key === 'PrintScreen') intento(e, 'captura'); });
+
+function dibujarCortina() {
+  const v = vista?.vigilancia;
+  let tipo = '';
+  if (activa()) {
+    if (v.bloqueado) tipo = 'bloqueado';
+    else if (!dentro) tipo = v.dentro || v.fuera || v.salidas || ultimaPantalla === 'fuera' ? 'fuera' : 'inicio';
+  }
+  ultimaPantalla = tipo;
+  app.inert = barra.inert = !!tipo;
+  cortina.hidden = !tipo;
+  if (!tipo) { cortina._html = null; return; }
+  pintar(cortina, `<div class="hoja">${{
+    inicio: `<h1 id="cortinaTitulo">${esc(NOMBRE_FASE[vista.fase])}</h1>
+      <p>Esta prueba se hace en pantalla completa. Mientras dure:</p>
+      <ul><li>No cambies de pestaña, ventana ni aplicación.</li><li>Cierra o silencia las notificaciones.</li><li>Si sales, tu docente recibe un aviso con tu nombre y el tiempo que estuviste fuera.</li><li>Si sales varias veces, la prueba se bloquea.</li></ul>
+      <button class="principal" data-a="entrar">Entrar en pantalla completa</button>`,
+    fuera: `<h1 id="cortinaTitulo">Saliste de la prueba</h1>
+      <p>Tu docente ya recibió el aviso. El tiempo sigue corriendo: vuelve para continuar donde ibas.</p>
+      <button class="principal" data-a="entrar">Volver a la prueba</button>`,
+    bloqueado: `<h1 id="cortinaTitulo">Prueba bloqueada</h1>
+      <p>Saliste de la pantalla más de lo permitido. Levanta la mano y habla con tu docente para que la desbloquee. Tus respuestas están guardadas.</p>
+      ${dentro ? '' : '<button class="principal" data-a="entrar">Volver a pantalla completa</button>'}`
+  }[tipo]}</div>`);
+  cortina.querySelector('button')?.focus();
+}
+
+/* ==================== PANTALLAS ==================== */
+const letra = i => String.fromCharCode(65 + i);
+const imagen = p => p.imagen ? `<img class="lamina" src="${esc(p.imagen)}" alt="Imagen de la pregunta">` : '';
+const navegador = (ps, hecha) => `<nav class="numeros" aria-label="Preguntas">${ps.map((p, i) => `<button data-a="ir" data-i="${i}" class="${hecha(p) ? 'hecha' : ''}" ${i === actual ? 'aria-current="true"' : ''} aria-label="Pregunta ${i + 1}${hecha(p) ? ', respondida' : ''}">${i + 1}</button>`).join('')}</nav>`;
+const pasos = n => `<div class="pasos"><button data-a="ir" data-i="${actual - 1}" ${actual ? '' : 'disabled'}>Anterior</button><button data-a="ir" data-i="${actual + 1}" ${actual < n - 1 ? '' : 'disabled'}>Siguiente</button></div>`;
+
+function bandaPortavoz() {
+  const p = vista.portavoz;
+  if (p?.soyYo) return `<div class="banda activa"><span><strong>Eres portavoz.</strong> Responde lo que acuerde tu equipo.</span><button data-a="portavoz" data-v="soltar">Ceder el turno</button></div>`;
+  if (p?.enLinea) return `<div class="banda"><span><strong>${esc(p.nombre)}</strong> responde por el equipo. Aquí ves cada respuesta al momento.</span></div>`;
+  return `<div class="banda"><span>${p ? `<strong>${esc(p.nombre)}</strong> no está disponible.` : 'Tu equipo aún no tiene portavoz.'} Una sola persona marca las respuestas.</span><button class="principal" data-a="portavoz" data-v="tomar">Ser portavoz</button></div>`;
+}
+
+const PANTALLAS = {
+  sin_clase: () => `<section class="hoja centro"><h1>Todavía no hay clase abierta</h1><p>Deja esta página abierta. Empezará sola cuando tu docente inicie la actividad.</p><button data-a="salir">Usar otro código</button></section>`,
+  espera: v => `<section class="hoja"><h1>${esc(v.titulo)}</h1><p>Hola, ${esc(v.yo.nombre)}. Estás en <strong>${esc(v.yo.equipo)}</strong>.</p>
+    ${v.indicaciones ? `<p>${parrafos(v.indicaciones)}</p>` : ''}
+    ${v.enlace ? `<p><a class="boton" href="${esc(v.enlace)}" target="_blank" rel="noopener">Abrir el material de preparación</a></p>` : ''}
+    <h2>Tu equipo</h2><ul class="equipo">${v.companeros.map(c => `<li class="${c.enLinea ? 'on' : ''}">${esc(c.nombre)}<small>${c.enLinea ? 'conectado' : 'sin conectar'}</small></li>`).join('') || '<li>Por ahora solo estás tú.</li>'}</ul>
+    <p class="nota">La prueba individual empieza cuando lo indique tu docente.</p></section>`,
+  irat: v => {
+    if (v.entregado) return `<section class="hoja centro"><h1>Prueba entregada</h1><p>Quédate en esta pantalla hasta que empiece la prueba en equipo. Salir sigue generando un aviso.</p></section>`;
+    const p = v.preguntas[actual], n = Object.keys(v.respuestas).length, total = v.preguntas.length;
+    return `${navegador(v.preguntas, q => v.respuestas[q.id])}<section class="hoja"><p class="cuenta">Pregunta ${actual + 1} de ${total}</p><h1 class="enunciado">${parrafos(p.texto)}</h1>${imagen(p)}
+      <div class="opciones">${p.opciones.map((o, i) => `<button data-a="irat" data-p="${p.id}" data-o="${o.id}" aria-pressed="${v.respuestas[p.id] === o.id}"><b>${letra(i)}</b><span>${esc(o.texto)}</span></button>`).join('')}</div>${pasos(total)}</section>
+      <div class="entrega"><span>${n} de ${total} respondidas. Se guardan solas.</span>${confirmar === 'entregar' ? `<span>${n < total ? `Te faltan ${total - n}. ` : ''}Ya no podrás cambiarlas.</span><button data-a="cancelar">Seguir revisando</button><button class="principal" data-a="entregar">Entregar prueba</button>` : '<button data-a="pedirEntrega">Entregar prueba</button>'}</div>`;
+  },
+  trat: v => {
+    const p = v.preguntas[actual], yo = v.portavoz?.soyYo;
+    return `${bandaPortavoz()}${navegador(v.preguntas, q => q.correcta)}<section class="hoja"><p class="cuenta">Pregunta ${actual + 1} de ${v.preguntas.length}</p><h1 class="enunciado">${parrafos(p.texto)}</h1>${imagen(p)}
+      <div class="opciones">${p.opciones.map((o, i) => {
+        const bien = p.correcta === o.id, mal = p.intentos.includes(o.id) && !bien;
+        return `<button data-a="trat" data-p="${p.id}" data-o="${o.id}" class="${bien ? 'bien' : mal ? 'mal' : ''} ${confirmar === o.id ? 'elegida' : ''}" ${!yo || p.correcta || mal ? 'disabled' : ''}><b>${letra(i)}</b><span>${esc(o.texto)}</span>${bien ? '<em>Correcta</em>' : mal ? '<em>No es</em>' : confirmar === o.id ? '<em>Toca otra vez para confirmar</em>' : ''}</button>`;
+      }).join('')}</div>
+      <p class="nota">${p.correcta ? `Resuelta: ${p.puntos} de 4 puntos.` : 'Aciertan al primer intento: 4 puntos. Al segundo: 2. Al tercero: 1.'}</p>${pasos(v.preguntas.length)}</section>`;
+  },
+  apelaciones: v => {
+    const yo = v.portavoz?.soyYo;
+    return `<h1>Respuestas y apelaciones</h1><p>Si tu equipo cree que una pregunta es ambigua o que otra respuesta es válida, argumenten con el material. Si se acepta, el equipo recupera los puntos.</p>${bandaPortavoz()}
+    ${v.preguntas.map((p, i) => `<section class="hoja"><p class="cuenta">Pregunta ${i + 1} · equipo: ${p.puntos} de 4 · tú: ${p.mia === p.correcta ? 'acertaste' : p.mia ? 'fallaste' : 'sin responder'}</p><h2 class="enunciado">${parrafos(p.texto)}</h2>
+      <ul class="lista-op">${p.opciones.map((o, j) => `<li class="${o.id === p.correcta ? 'bien' : ''}">${letra(j)}. ${esc(o.texto)}${o.id === p.correcta ? ' <em>Correcta</em>' : ''}${o.id === p.mia ? ' <em>Tu respuesta</em>' : ''}</li>`).join('')}</ul>
+      ${p.explicacion ? `<p class="explica">${parrafos(p.explicacion)}</p>` : ''}
+      ${p.apelacion && p.apelacion.estado !== 'pendiente' ? `<p class="nota">Apelación ${p.apelacion.estado}.</p>` : yo ? `<details id="d-${p.id}" ${p.apelacion ? 'open' : ''}><summary>${p.apelacion ? 'Apelación enviada; puedes editarla' : 'Apelar esta pregunta'}</summary><label for="ap-${p.id}">Argumento del equipo</label><textarea id="ap-${p.id}" data-conservar rows="3" maxlength="2000">${esc(p.apelacion?.texto)}</textarea><button data-a="apelar" data-p="${p.id}">Enviar apelación</button></details>` : p.apelacion ? `<p class="nota">Apelación enviada: ${esc(p.apelacion.texto)}</p>` : ''}</section>`).join('')}`;
+  },
+  aplicacion: v => {
+    const yo = v.portavoz?.soyYo;
+    return `<h1>Casos de aplicación</h1><p>Todos los equipos resuelven lo mismo. Las respuestas se muestran a la vez al final.</p>${bandaPortavoz()}
+    ${v.preguntas.map((p, i) => `<section class="hoja"><p class="cuenta">Caso ${i + 1}</p><h2 class="enunciado">${parrafos(p.texto)}</h2>${imagen(p)}
+      <div class="opciones">${p.opciones.map((o, j) => `<button data-a="caso" data-p="${p.id}" data-o="${o.id}" aria-pressed="${p.respuesta?.oid === o.id}" ${yo ? '' : 'disabled'}><b>${letra(j)}</b><span>${esc(o.texto)}</span></button>`).join('')}</div>
+      ${yo ? `<label for="ca-${p.id}">¿Por qué?</label><textarea id="ca-${p.id}" data-conservar rows="3" maxlength="2000">${esc(p.respuesta?.texto)}</textarea><button data-a="casoTexto" data-p="${p.id}" ${p.respuesta ? '' : 'disabled'}>Guardar justificación</button>` : p.respuesta?.texto ? `<p class="nota">${parrafos(p.respuesta.texto)}</p>` : ''}</section>`).join('')}`;
+  },
+  revelar: v => `<h1>Discusión</h1>${v.preguntas.map((p, i) => `<section class="hoja"><p class="cuenta">Caso ${i + 1}</p><h2 class="enunciado">${parrafos(p.texto)}</h2>
+      ${p.opciones.map((o, j) => `<div class="revela ${o.id === p.correcta ? 'bien' : ''}"><p><b>${letra(j)}</b> ${esc(o.texto)}${o.id === p.correcta ? ' <em>Correcta</em>' : ''}</p>${p.equipos.filter(e => e.oid === o.id).map(e => `<p class="voto"><strong>${esc(e.equipo)}</strong>${e.texto ? ': ' + parrafos(e.texto) : ''}</p>`).join('')}</div>`).join('')}
+      ${p.explicacion ? `<p class="explica">${parrafos(p.explicacion)}</p>` : ''}</section>`).join('')}`,
+  pares: v => `<h1>Evalúa a tu equipo</h1><p>¿Cuánto aportó cada persona? Solo tu docente ve los puntajes y comentarios.</p>${v.companeros.map(c => { const e = v.pares[c.id]; return `<section class="hoja"><h2>${esc(c.nombre)}</h2><div class="escala" role="group" aria-label="Puntaje de ${esc(c.nombre)}">${[1, 2, 3, 4, 5].map(n => `<button data-a="par" data-c="${c.id}" data-n="${n}" aria-pressed="${e?.puntos === n}">${n}</button>`).join('')}<small>1: casi nada · 5: muchísimo</small></div><label for="pa-${c.id}">Comentario (opcional)</label><textarea id="pa-${c.id}" data-conservar rows="2" maxlength="1000">${esc(e?.comentario)}</textarea><button data-a="parTexto" data-c="${c.id}" ${e ? '' : 'disabled'}>Guardar comentario</button></section>`; }).join('') || '<p>No tienes compañeros que evaluar.</p>'}`,
+  fin: v => { const n = v.notas, f = x => x.toLocaleString('es', { maximumFractionDigits: 1 }); return `<section class="hoja"><h1>Tus resultados</h1><p class="grande">${f(n.final)}<small> de ${n.notaMaxima}</small></p><dl class="notas"><dt>Prueba individual</dt><dd>${n.aciertos} de ${n.total} (${f(n.irat)}%)</dd><dt>Prueba en equipo</dt><dd>${f(n.trat)}%</dd>${n.app == null ? '' : `<dt>Casos</dt><dd>${f(n.app)}%</dd>`}</dl></section>`; }
+};
+
+function dibujar() {
+  const v = vista;
+  if (v.fase !== faseVista) { faseVista = v.fase; actual = 0; confirmar = null; scrollTo(0, 0); }
+  barra.hidden = v.fase === 'sin_clase';
+  if (v.yo) {
+    pintar(barra, `<div><strong>${esc(v.yo.nombre)}</strong><small>${esc(v.yo.equipo)}</small></div><span class="fase">${esc(NOMBRE_FASE[v.fase])}</span><span id="reloj" hidden></span>`);
+    // El nombre de fondo desanima a fotografiar la pantalla: la foto delata a su autor.
+    pintar($('#marca'), activa() ? `<span>${esc(v.yo.nombre)}</span>`.repeat(60) : '');
+  }
+  fijarReloj(v.restante);
+  document.body.classList.toggle('vigilada', activa());
+  const oculta = activa() && (!v.vigilancia.dentro || v.vigilancia.bloqueado);
+  pintar(app, oculta ? '' : PANTALLAS[v.fase](v));
+  dibujarCortina();
+}
+
+/* ==================== ACCIONES ==================== */
+const mandar = (ruta, datos = {}) => api('/api/alumno/' + ruta, datos).catch(e => { if (e.entrar) pedirCodigo(); else brindis(e.message, 'alerta'); throw e; });
+const ACCIONES = {
+  entrar, ir: d => { actual = Number(d.i); confirmar = null; dibujar(); },
+  pedirEntrega: () => { confirmar = 'entregar'; dibujar(); }, cancelar: () => { confirmar = null; dibujar(); },
+  entregar: () => mandar('entregar').then(() => { confirmar = null; }),
+  irat: d => {
+    const antes = vista.respuestas;
+    vista.respuestas = { ...antes, [d.p]: d.o }; dibujar(); // se ve de inmediato y se deshace si no se guardó
+    return mandar('irat', { pregunta: d.p, opcion: d.o }).catch(() => { vista.respuestas = antes; dibujar(); });
+  },
+  trat: d => { if (confirmar !== d.o) { confirmar = d.o; return dibujar(); } confirmar = null; return mandar('trat', { pregunta: d.p, opcion: d.o }); },
+  portavoz: d => mandar('portavoz', { accion: d.v }),
+  apelar: d => mandar('apelar', { pregunta: d.p, texto: $('#ap-' + d.p).value }).then(() => brindis('Apelación enviada.')),
+  caso: d => mandar('caso', { pregunta: d.p, opcion: d.o, texto: $('#ca-' + d.p).value }),
+  casoTexto: d => mandar('caso', { pregunta: d.p, opcion: vista.preguntas.find(p => p.id === d.p).respuesta.oid, texto: $('#ca-' + d.p).value }).then(() => brindis('Justificación guardada.')),
+  par: d => mandar('par', { companero: d.c, puntos: Number(d.n), comentario: $('#pa-' + d.c).value }),
+  parTexto: d => mandar('par', { companero: d.c, puntos: vista.pares[d.c].puntos, comentario: $('#pa-' + d.c).value }).then(() => brindis('Comentario guardado.')),
+  salir: () => mandar('salir').then(() => location.reload()),
+  aqui: () => location.reload()
+};
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-a]');
+  if (b && !b.disabled) Promise.resolve(ACCIONES[b.dataset.a]?.(b.dataset)).catch(() => {});
+});
+
+/* ==================== CONEXIÓN ==================== */
+function pedirCodigo() {
+  fuente?.close(); fuente = null; vista = null; dentro = false;
+  barra.hidden = true; cortina.hidden = true; app.inert = false; document.body.classList.remove('vigilada'); pintar($('#marca'), '');
+  pintar(app, `<form class="hoja entrada" id="entrada"><h1>Entra a tu clase</h1><p>Escribe el código personal que te dio tu docente.</p><label for="codigo">Código personal</label><input id="codigo" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="8" required><button class="principal">Entrar</button><p class="error" id="errorEntrada" role="alert"></p></form>`);
+  $('#codigo').focus();
+}
+document.addEventListener('submit', async e => {
+  e.preventDefault();
+  const b = e.target.querySelector('button'); b.disabled = true;
+  try { await api('/api/alumno/entrar', { codigo: $('#codigo').value }); conectar(); }
+  catch (x) { $('#errorEntrada').textContent = x.message; b.disabled = false; }
+});
+async function conectar() {
+  try { await api('/api/alumno/latido', {}); }
+  catch (e) { if (e.entrar) return pedirCodigo(); return setTimeout(conectar, 2000); }
+  let primera = true;
+  fuente = new EventSource('/api/alumno/vivo');
+  fuente.addEventListener('vista', e => {
+    vista = JSON.parse(e.data);
+    // Página recién cargada pero el servidor nos creía dentro: hubo una recarga.
+    if (primera && activa() && vista.vigilancia.dentro && !dentro) avisar('salida', { motivo: 'recarga' });
+    primera = false;
+    if (!activa()) dentro = false;
+    // La red volvió y aquí nunca se salió de la prueba: se reincorpora solo.
+    else if (dentro && !vista.vigilancia.dentro && !cola.length && !enviando) avisar('ingreso', { sinPantalla: !pedirPantalla, monitores: !!window.screen.isExtended });
+    dibujar();
+  });
+  fuente.addEventListener('reemplazado', () => {
+    fuente.close(); fuente = null; vista = null; dentro = false; cortina.hidden = true; barra.hidden = true; app.inert = false;
+    pintar(app, `<section class="hoja centro"><h1>Abriste la clase en otro lugar</h1><p>Solo puede estar abierta en un dispositivo o pestaña a la vez.</p><button class="principal" data-a="aqui">Continuar aquí</button></section>`);
+  });
+  fuente.onerror = () => { if (fuente?.readyState === EventSource.CLOSED) { fuente = null; setTimeout(conectar, 2000); } };
+}
+setInterval(() => { if (fuente) api('/api/alumno/latido', {}).catch(e => { if (e.entrar) pedirCodigo(); }); }, 8000);
+conectar();
