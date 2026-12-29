@@ -14,6 +14,7 @@ function montar(config = {}) {
   const c = T.guardarCurso(db, { nombre: 'C', lista: 'Ana; E1\nBeto; E1\nCarla; E2' });
   const a = T.guardarActividad(db, { titulo: 'A', rat: RAT, casos: '1. Caso\n*a) si\nb) no' });
   const s = T.crearSesion(db, { cursoId: c.id, actividadId: a.id, config }, 0);
+  if (!config.sinCodigo) for (const x of c.alumnos) T.confirmarAsistencia(s, x.id, s.codigo, 0);
   return { db, c, s, ids: c.alumnos.map(x => x.id), en: () => true };
 }
 
@@ -88,6 +89,7 @@ test('se acaba el tiempo y el docente puede ampliarlo', () => {
 
 test('tRAT: 4-2-1-0, solo el portavoz, y la apelación aceptada devuelve los puntos', () => {
   const { s, ids: [ana, beto, carla] } = montar({ vigilarTrat: false });
+  T.cambiarFase(s, 'irat', 0); T.registrarPresencia(s, id => id !== carla, 1);
   T.cambiarFase(s, 'trat', 0);
   const [p] = s.actividad.rat, mala = p.opciones.find(o => o.id !== p.correcta).id;
   T.portavoz(s, ana, 'tomar', () => true);
@@ -100,8 +102,8 @@ test('tRAT: 4-2-1-0, solo el portavoz, y la apelación aceptada devuelve los pun
   T.cambiarFase(s, 'apelaciones'); T.apelar(s, beto, p.id, 'argumento');
   T.resolverApelacion(s, s.apelaciones[0].id, true);
   assert.equal(T.puntosTrat(s, 'E1', p), 4);
-  assert.equal(T.notas(s, s.alumnos[0]).irat, 50);
-  assert.equal(T.notas(s, s.alumnos.find(a => a.id === carla)).irat, 0);
+  assert.equal(T.notas(s, s.alumnos[0]).partes.irat.logrado, 1); // la apelación también corrige la individual
+  assert.equal(T.notas(s, s.alumnos.find(a => a.id === carla)).partes.irat.valor, 0);
 });
 
 test('pausar oculta todo, congela el reloj y conserva el trabajo', () => {
@@ -120,7 +122,11 @@ test('pausar oculta todo, congela el reloj y conserva el trabajo', () => {
   assert.equal(s.finFase, dosDias + 360000);
   assert.equal(s.irat[ana].resp[p.id], p.correcta);
   assert.equal(T.vigDe(s, ana).bloqueado, true);
-  T.pausar(s, dosDias); T.reanudar(s, 'aplicacion', dosDias);
+  assert.equal(T.vistaAlumno(s, ana, en).fase, 'asistencia'); // otro día, otro código
+  T.confirmarAsistencia(s, ana, s.codigo, dosDias);
+  assert.equal(T.vistaAlumno(s, ana, en).vigilancia.bloqueado, true);
+  const c2 = s.codigo; T.pausar(s, dosDias); T.reanudar(s, 'aplicacion', dosDias);
+  assert.equal(s.codigo, c2); // una pausa corta no cambia el código
   assert.equal(s.fase, 'aplicacion'); assert.equal(s.finFase, dosDias + 1200000);
 });
 
@@ -165,6 +171,77 @@ test('la proyección no lleva claves ni nombres hasta liberar; el caso tampoco l
   assert.equal(T.vistaAlumno(s, ana, en).preguntas[0].correcta, undefined);
   T.liberar(s, c.id, true);
   assert.equal(T.vistaAlumno(s, ana, en).preguntas[0].correcta, c.correcta);
+});
+
+/* Un equipo de cuatro que lo acierta todo; solo cambia quién estuvo. */
+function equipoPerfecto(quienes) {
+  const m = montar({ vigilarIrat: false, vigilarTrat: false, minIrat: 10, minTrat: 10, minApp: 10 });
+  const { s } = m, e1 = s.alumnos.filter(a => a.equipo === 'E1'), [ana, beto] = e1.map(a => a.id);
+  const fase = (f, t, ids) => { T.cambiarFase(s, f, t); T.registrarPresencia(s, id => ids.includes(id), t + 1); };
+  fase('irat', 0, quienes.irat(ana, beto));
+  for (const p of s.actividad.rat) T.responderIrat(s, ana, p.id, p.correcta, 2);
+  fase('trat', 1e6, quienes.trat(ana, beto)); T.portavoz(s, ana, 'tomar', () => true);
+  for (const p of s.actividad.rat) T.responderTrat(s, ana, p.id, p.correcta, 1e6 + 2);
+  fase('aplicacion', 2e6, quienes.casos(ana, beto));
+  for (const p of s.actividad.casos) T.responderCaso(s, ana, p.id, p.correcta, 'x', 2e6 + 2);
+  T.cambiarFase(s, 'fin');
+  const nota = id => T.notas(s, s.alumnos.find(a => a.id === id));
+  return { ...m, ana, beto, nota };
+}
+const ambos = (a, b) => [a, b], soloAna = a => [a];
+
+test('asistencia: el ausente tiene 0 aunque su equipo acierte todo', () => {
+  const { s, ana, beto, nota } = equipoPerfecto({ irat: soloAna, trat: soloAna, casos: soloAna });
+  assert.deepEqual([nota(ana).final, nota(ana).maxima], [10, 10]);
+  assert.deepEqual([nota(beto).final, nota(beto).maxima], [0, 10]);
+  assert.equal(nota(beto).partes.trat.estado, 'ausente');
+  assert.match(T.csvNotas(s), /Beto;E1;0;0;0;0;10;Ausente;Ausente;Ausente/);
+});
+test('asistencia: quien llega tras la individual tiene 0 en ella y la nota del equipo después', () => {
+  const { beto, nota } = equipoPerfecto({ irat: soloAna, trat: ambos, casos: ambos });
+  assert.equal(nota(beto).final, 6); assert.equal(nota(beto).partes.irat.estado, 'ausente');
+});
+test('asistencia: quien falta solo al caso pierde solo el caso', () => {
+  const { s, beto, nota } = equipoPerfecto({ irat: ambos, trat: ambos, casos: soloAna });
+  assert.equal(nota(beto).final, 2); assert.equal(nota(beto).partes.irat.estado, 'sin_responder'); // presente, pero no respondió
+  T.corregirAsistencia(s, beto, 'aplicacion', true, 5);
+  assert.equal(nota(beto).final, 6); assert.equal(s.cambiosAsistencia[0].cambio, 'marcado presente');
+});
+test('asistencia: quien llega a mitad usa el tiempo que queda; vencido el tiempo ya no cuenta', () => {
+  const { s, ids: [ana, beto] } = montar({ minIrat: 10, vigilarIrat: false, sinCodigo: true });
+  T.cambiarFase(s, 'irat', 0);
+  const p = s.actividad.rat[0];
+  assert.equal(T.vistaAlumno(s, ana, () => true, 300000).fase, 'asistencia');
+  assert.throws(() => T.responderIrat(s, ana, p.id, p.correcta, 300000), /código/);
+  T.confirmarAsistencia(s, ana, s.codigo, 300000);
+  assert.equal(T.vistaAlumno(s, ana, () => true, 300000).restante, 300000);
+  T.responderIrat(s, ana, p.id, p.correcta, 300001);
+  T.confirmarAsistencia(s, beto, s.codigo, 700000);
+  assert.equal(T.notas(s, s.alumnos[1]).partes.irat.estado, 'ausente');
+});
+test('asistencia: adivinar el código se frena y la corrección a mano manda', () => {
+  const { s, ids: [ana] } = montar({ sinCodigo: true });
+  const malo = s.codigo === '0000' ? '1111' : '0000';
+  for (let i = 0; i < 5; i++) assert.throws(() => T.confirmarAsistencia(s, ana, malo, 1), /no es el código/);
+  assert.throws(() => T.confirmarAsistencia(s, ana, s.codigo, 2), /Demasiados/);
+  T.corregirAsistencia(s, ana, 'codigo', true, 3);
+  T.cambiarFase(s, 'irat', 4); T.corregirAsistencia(s, ana, 'irat', false, 5); T.registrarPresencia(s, () => true, 6);
+  assert.equal(s.asistencia[ana].fases.irat.presente, false);
+});
+test('las salidas no bajan la nota y en equipo no bloquean', () => {
+  const { s, ids: [ana] } = montar(); T.cambiarFase(s, 'trat', 0); T.ingreso(s, ana, {}, 0);
+  for (let i = 1; i < 7; i++) { T.salida(s, ana, 'pestana', 0, i * 1e5); T.ingreso(s, ana, {}, i * 1e5 + 4e4); }
+  assert.equal(T.vigDe(s, ana).bloqueado, false); assert.equal(T.vigDe(s, ana).incidentes.length, 6);
+});
+test('las clases anteriores conservan su nota y no piden código', () => {
+  const { s, ids: [ana, beto] } = montar({ vigilarIrat: false, vigilarTrat: false });
+  for (const k of ['reglas', 'codigo', 'asistencia', 'cambiosAsistencia', 'abiertas']) delete s[k];
+  s.config.pesos = { irat: 40, trat: 40, app: 20 }; s.config.notaMaxima = 100;
+  T.cambiarFase(s, 'trat', 0); T.portavoz(s, ana, 'tomar', () => true);
+  for (const p of s.actividad.rat) T.responderTrat(s, ana, p.id, p.correcta, 1);
+  T.registrarPresencia(s, () => true); T.pausar(s); T.reanudar(s, 'fin', Date.now() + 1e9);
+  assert.equal(T.notas(s, s.alumnos[1]).final, 40); assert.equal(T.vistaAlumno(s, beto, () => true).notas.notaMaxima, 100);
+  assert.match(T.csvNotas(s), /iRAT %/); T.vistaDocente(s, () => true);
 });
 
 test('editar el curso conserva los códigos y reparte a quien no tiene equipo', () => {

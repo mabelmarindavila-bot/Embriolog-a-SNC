@@ -24,6 +24,8 @@ export const LIMITES = {
 export function evaluarSalida({ motivo, segundos, salidasPrevias, segundosTotal, fase }) {
   // Perder la conexión no demuestra trampa: se avisa, pero nunca bloquea.
   if (motivo === 'desconexion') return 'avisar';
+  // En equipo conversan y es fácil salir sin querer: ahí nunca se bloquea.
+  if (fase === 'trat') return segundos < LIMITES.segundosFugaz ? 'registrar' : 'avisar';
   if (segundos < LIMITES.segundosFugaz) return 'registrar';
   if (salidasPrevias + 1 >= LIMITES.salidasParaBloquear) return 'bloquear';
   if (segundosTotal > LIMITES.segundosParaBloquear) return 'bloquear';

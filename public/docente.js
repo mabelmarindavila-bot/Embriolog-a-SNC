@@ -49,6 +49,7 @@ function estado(a) {
   if (a.bloqueado) return ['bloqueado', 'Bloqueado'];
   if (a.fuera) return ['fuera', 'Fuera ahora'];
   if (!a.enLinea) return ['off', 'Sin conectar'];
+  if (!a.confirmado && !vivo.cerrada && vivo.fase !== 'fin') return ['espera', 'Falta el código'];
   if (vivo.vigilada && a.exento) return ['', 'Sin vigilancia'];
   if (vivo.vigilada && !a.dentro) return ['espera', 'Aún no entra'];
   return ['ok', vivo.vigilada ? 'En la prueba' : 'Conectado'];
@@ -59,6 +60,7 @@ function tarjeta(a) {
   const avance = vivo.fase === 'irat' ? (a.entregado ? 'entregó' : `${a.respondidas}/${vivo.total}`) : vivo.fase === 'pares' ? `evaluó a ${a.evaluo}` : '';
   return `<li class="al ${clase}"><button class="al-cab" data-a="abrir" data-id="${a.id}" aria-expanded="${abierto === a.id}"><strong>${esc(a.nombre)}</strong><span class="est">${texto}</span>
     <small>${[avance, s.length ? `${s.length} ${s.length === 1 ? 'salida' : 'salidas'}, ${num(fuera)} s` : '', a.avisos.monitores ? 'dos monitores' : '', a.avisos.sinPantalla ? 'sin pantalla completa' : ''].filter(Boolean).join(' · ')}</small></button>
+    ${a.enLinea && !a.confirmado && !vivo.cerrada && !vivo.pausa && vivo.fase !== 'fin' ? `<button class="admitir" data-a="asistencia" data-id="${a.id}" data-f="codigo" data-v="1">Admitir sin código</button>` : ''}
     ${a.bloqueado ? `<button class="principal" data-a="alumno" data-id="${a.id}" data-v="desbloquear">Desbloquear</button>` : ''}
     ${abierto === a.id ? `<div class="al-det">${a.incidentes.length ? `<ol>${a.incidentes.toReversed().map(i => `<li><time>${hora(i.t)}</time> ${MOTIVO[i.motivo]}${i.veces ? ` (${i.veces} veces)` : ''}${i.segundos != null ? `, ${num(i.segundos)} s` : ''}${i.accion ? ` <em class="${i.accion}">${DECISION[i.accion]}</em>` : ''}</li>`).join('')}</ol>` : '<p>Sin incidentes.</p>'}
       ${vivo.cerrada ? '' : `${vivo.vigilada && !a.bloqueado && !a.exento ? `<button data-a="alumno" data-id="${a.id}" data-v="bloquear">Bloquear</button>` : ''}<button data-a="alumno" data-id="${a.id}" data-v="${a.exento ? 'vigilar' : 'eximir'}">${a.exento ? 'Volver a vigilar' : 'Quitar vigilancia'}</button>`}</div>` : ''}</li>`;
@@ -76,14 +78,37 @@ const PESTANAS = {
   preguntas: v => `${botonClave()}<p class="nota">Las barras muestran la prueba individual.${verClave ? ' <strong class="rojo">Las respuestas correctas están a la vista: no proyectes esta pantalla.</strong>' : ''}</p>${v.preguntas.map((p, i) => { const ok = p.respondieron ? p.conteo[p.correcta] / p.respondieron * 100 : null, bien = o => verClave && o.id === p.correcta; return `<section class="hoja"><p class="cuenta">Pregunta ${i + 1} · ${p.respondieron} ${p.respondieron === 1 ? 'respuesta' : 'respuestas'}${verClave && ok != null ? ` · ${num(ok)}% acierto individual` : ''}${verClave && p.intentaron ? ` · ${p.alPrimero} de ${p.intentaron} equipos al primer intento` : ''}</p><h2 class="enunciado">${parrafos(p.texto)}</h2>${p.opciones.map(o => { const n = p.conteo[o.id], w = p.respondieron ? n / p.respondieron * 100 : 0; return `<div class="dist ${bien(o) ? 'bien' : ''}"><span>${esc(o.texto)}${bien(o) ? ' <em>Correcta</em>' : ''}</span><i><b style="width:${w}%"></b></i><small>${n}</small></div>`; }).join('')}${verClave && p.explicacion ? `<p class="explica">${parrafos(p.explicacion)}</p>` : ''}${botonLiberar(p, 'apelaciones')}</section>`; }).join('')}`,
   apelaciones: v => v.apelaciones.length ? v.apelaciones.map(x => `<section class="hoja"><p class="cuenta">${esc(x.equipo)} · Pregunta ${x.numero} · escrita por ${esc(x.por)}</p><p>${parrafos(x.texto)}</p>${x.estado === 'pendiente' ? '' : `<p><strong>${x.estado === 'aceptada' ? 'Aceptada' : 'Rechazada'}</strong></p>`}<button class="${x.estado === 'pendiente' ? 'principal' : ''}" data-a="apelacion" data-id="${x.id}" data-v="1" ${x.estado === 'aceptada' ? 'disabled' : ''}>Aceptar</button> <button data-a="apelacion" data-id="${x.id}" data-v="" ${x.estado === 'rechazada' ? 'disabled' : ''}>Rechazar</button></section>`).join('') + '<p class="nota">Al aceptar, el equipo y cada integrante reciben la pregunta como correcta.</p>' : '<p class="vacio">Las apelaciones de los equipos aparecerán aquí.</p>',
   casos: v => v.casos.length ? botonClave() + v.casos.map((p, i) => { const bien = o => verClave && o.id === p.correcta; return `<section class="hoja"><p class="cuenta">Caso ${i + 1}</p><h2 class="enunciado">${parrafos(p.texto)}</h2>${p.opciones.map(o => `<div class="revela ${bien(o) ? 'bien' : ''}"><p>${esc(o.texto)}${bien(o) ? ' <em>Correcta</em>' : ''}</p>${p.equipos.filter(e => e.oid === o.id).map(e => `<p class="voto"><strong>${esc(e.equipo)}</strong>${e.texto ? ': ' + parrafos(e.texto) : ''}</p>`).join('')}</div>`).join('')}${verClave && p.explicacion ? `<p class="explica">${parrafos(p.explicacion)}</p>` : ''}${p.correcta || p.explicacion ? botonLiberar(p, 'revelar') : ''}</section>`; }).join('') : '<p class="vacio">Esta actividad no tiene casos.</p>',
-  notas: v => `<p><a class="boton" href="/api/docente/notas.csv?id=${v.id}">Descargar notas</a> <a class="boton" href="/api/docente/incidentes.csv?id=${v.id}">Descargar registro de salidas</a></p><div class="tabla"><table><thead><tr><th>Estudiante</th><th>Equipo</th><th>Individual</th><th>En equipo</th><th>Casos</th><th>Nota / ${v.config.notaMaxima}</th><th>Pares</th><th>Salidas</th></tr></thead><tbody>${alumnosDe(v).map(a => `<tr><td>${esc(a.nombre)}${a.comentarios.filter(c => c.comentario).map(c => `<small>${esc(c.de)}: ${esc(c.comentario)}</small>`).join('')}</td><td>${esc(a.equipo)}</td><td>${num(a.notas.irat)}%</td><td>${num(a.notas.trat)}%</td><td>${a.notas.app == null ? '–' : num(a.notas.app) + '%'}</td><td><strong>${num(a.notas.final, 1)}</strong></td><td>${num(a.notas.pares, 1)}</td><td>${a.incidentes.filter(i => i.tipo === 'salida').length}</td></tr>`).join('')}</tbody></table></div>`
+  asistencia: v => {
+    if (v.reglas < 2) return '<p class="vacio">Esta clase se creó antes de que existiera la asistencia. Sus notas se calculan como siempre.</p>';
+    const fs = v.fases.filter(f => v.abiertas[f] && f !== 'espera' && f !== 'fin');
+    if (!fs.length) return '<p class="vacio">La asistencia de cada fase aparecerá aquí cuando la abras.</p>';
+    return `<p class="nota">Presente: escribió el código de hoy y estuvo conectado durante la fase. Ausente en la individual, en equipo o en casos significa 0 en esa parte. Puedes corregirlo a mano, también después de cerrar.</p><p><a class="boton" href="/api/docente/asistencia.csv?id=${v.id}">Descargar asistencia</a></p>
+    <div class="tabla"><table><thead><tr><th>Estudiante</th>${fs.map(f => `<th>${NOMBRE_FASE[f]}</th>`).join('')}</tr></thead><tbody>${alumnosDe(v).map(a => `<tr><td>${esc(a.nombre)}<small>${esc(a.equipo)}</small></td>${fs.map(f => { const x = a.asistencia[f], si = !!x?.presente; return `<td><span class="${si ? 'verde' : 'rojo'}">${si ? '✓ Presente' : '✗ Ausente'}</span>${x?.por === 'docente' ? '<small>corregido a mano</small>' : ''}<button class="mini" data-a="asistencia" data-id="${a.id}" data-f="${f}" data-v="${si ? '' : '1'}" aria-label="Marcar ${si ? 'ausente' : 'presente'} a ${esc(a.nombre)} en ${NOMBRE_FASE[f]}">Marcar ${si ? 'ausente' : 'presente'}</button></td>`; }).join('')}</tr>`).join('')}</tbody></table></div>
+    ${v.cambiosAsistencia.length ? `<h2>Cambios a mano</h2><ul>${v.cambiosAsistencia.toReversed().map(c => `<li>${fecha(c.t)}, ${hora(c.t)}: ${esc(c.alumno)}, ${c.cambio} (${NOMBRE_FASE[c.fase]})</li>`).join('')}</ul>` : ''}`;
+  },
+  notas: v => v.reglas >= 2 ? tablaNotas(v) : `<p><a class="boton" href="/api/docente/notas.csv?id=${v.id}">Descargar notas</a> <a class="boton" href="/api/docente/incidentes.csv?id=${v.id}">Descargar registro de salidas</a></p><div class="tabla"><table><thead><tr><th>Estudiante</th><th>Equipo</th><th>Individual</th><th>En equipo</th><th>Casos</th><th>Nota / ${v.config.notaMaxima}</th><th>Pares</th><th>Salidas</th></tr></thead><tbody>${alumnosDe(v).map(a => `<tr><td>${esc(a.nombre)}${a.comentarios.filter(c => c.comentario).map(c => `<small>${esc(c.de)}: ${esc(c.comentario)}</small>`).join('')}</td><td>${esc(a.equipo)}</td><td>${num(a.notas.irat)}%</td><td>${num(a.notas.trat)}%</td><td>${a.notas.app == null ? '–' : num(a.notas.app) + '%'}</td><td><strong>${num(a.notas.final, 1)}</strong></td><td>${num(a.notas.pares, 1)}</td><td>${a.incidentes.filter(i => i.tipo === 'salida').length}</td></tr>`).join('')}</tbody></table></div>`
 };
-const ROTULO = { vigilancia: 'Estudiantes', preguntas: 'Preguntas', apelaciones: 'Apelaciones', casos: 'Casos', notas: 'Notas' };
+const dec = x => num(x, 2);
+const comentarios = a => a.comentarios.filter(c => c.comentario).map(c => `<small>${esc(c.de)}: ${esc(c.comentario)}</small>`).join('');
+function celda(x) {
+  if (!x) return '–';
+  if (x.estado === 'pendiente') return '<small>Aún no se hace</small>';
+  if (x.estado === 'ausente') return '<strong>0</strong><small class="rojo">por ausencia</small>';
+  const por = x.estado === 'sin_responder' ? 'presente, sin responder' : x.logrado ? `${x.logrado} de ${x.total} ${x.unidad}` : 'por respuestas incorrectas';
+  return `<strong>${dec(x.valor)}</strong><small>${por}</small>`;
+}
+function tablaNotas(v) {
+  const p = v.config.pesos, as = alumnosDe(v), hayCasos = as.some(a => a.notas.partes.app);
+  return `<p><a class="boton" href="/api/docente/notas.csv?id=${v.id}">Descargar notas</a> <a class="boton" href="/api/docente/incidentes.csv?id=${v.id}">Descargar registro de salidas</a></p>
+  <div class="tabla"><table><thead><tr><th>Estudiante</th><th>Individual<br>de ${dec(p.irat)}</th><th>En equipo<br>de ${dec(p.trat)}</th>${hayCasos ? `<th>Casos<br>de ${dec(p.app)}</th>` : ''}<th>Nota</th><th>Pares</th><th>Salidas</th></tr></thead><tbody>${as.map(a => `<tr><td>${esc(a.nombre)}<small>${esc(a.equipo)}</small>${comentarios(a)}</td><td>${celda(a.notas.partes.irat)}</td><td>${celda(a.notas.partes.trat)}</td>${hayCasos ? `<td>${celda(a.notas.partes.app)}</td>` : ''}<td><strong>${dec(a.notas.final)}</strong><small>de ${dec(a.notas.maxima)}</small></td><td>${num(a.notas.pares, 1)}</td><td>${a.incidentes.filter(i => i.tipo === 'salida').length}</td></tr>`).join('')}</tbody></table></div>
+  <p class="nota">La nota suma solo las fases que ya se hicieron. Las salidas de la pantalla son informativas: no bajan la nota.</p>`;
+}
+const ROTULO = { asistencia: 'Asistencia', vigilancia: 'Estudiantes', preguntas: 'Preguntas', apelaciones: 'Apelaciones', casos: 'Casos', notas: 'Notas' };
 function dibujarVivo() {
   const v = vivo, k = v.fases.indexOf(v.fase), sig = v.fases[k + 1], todos = alumnosDe(v), dentro = todos.filter(a => a.enLinea).length;
   const n = { fuera: todos.filter(a => a.fuera).length, bloq: todos.filter(a => a.bloqueado).length, pend: v.apelaciones.filter(x => x.estado === 'pendiente').length };
   const dest = confirmar?.fase;
-  pintar(app, `${fallaGuardado ? `<p class="banda falla" role="alert"><strong>${esc(fallaGuardado)}</strong> La clase puede seguir y se reintenta cada pocos segundos. Descarga una copia en Cursos si este aviso no desaparece.</p>` : ''}<div class="cab"><div><h1>${esc(v.titulo)}</h1><p>${esc(v.curso)} · ${dentro} de ${todos.length} conectados${n.fuera ? ` · <strong class="rojo">${n.fuera} fuera</strong>` : ''}${n.bloq ? ` · <strong class="rojo">${n.bloq} en bloqueo</strong>` : ''}</p></div><span id="reloj" hidden></span></div>
+  pintar(app, `${fallaGuardado ? `<p class="banda falla" role="alert"><strong>${esc(fallaGuardado)}</strong> La clase puede seguir y se reintenta cada pocos segundos. Descarga una copia en Cursos si este aviso no desaparece.</p>` : ''}<div class="cab"><div><h1>${esc(v.titulo)}</h1><p>${esc(v.curso)} · ${dentro} de ${todos.length} conectados${n.fuera ? ` · <strong class="rojo">${n.fuera} fuera</strong>` : ''}${n.bloq ? ` · <strong class="rojo">${n.bloq} en bloqueo</strong>` : ''}</p></div>${v.codigo && !v.cerrada && !v.pausa ? `<p class="codigo-dia"><small>Código de hoy</small><b>${v.codigo}</b></p>` : ''}<span id="reloj" hidden></span></div>
     ${v.cerrada ? '<p class="banda">Clase cerrada. Aún puedes ver resultados y resolver apelaciones.</p>' : `
     ${v.pausa ? `<div class="banda activa"><span><strong>Clase en pausa</strong> desde el ${fecha(v.pausa.desde)}, en ${NOMBRE_FASE[v.fase]}. Los estudiantes no ven nada.${v.pausa.restante != null ? ` Quedaban ${Math.ceil(v.pausa.restante / 60000)} min.` : ''}</span></div>` : ''}<ol class="ruta">${v.fases.map((f, i) => `<li class="${i < k ? 'pasada' : ''}"><button data-a="pedirFase" data-f="${f}" ${f === v.fase ? 'aria-current="step" disabled' : v.pausa ? 'disabled' : ''}>${NOMBRE_FASE[f]}</button></li>`).join('')}</ol>
     <div class="mandos">${dest ? `<span>¿Pasar a todos a <strong>${NOMBRE_FASE[dest]}</strong>?${v.fases.indexOf(dest) < k ? ' Es una fase anterior: puede que ya hayan visto respuestas.' : ''}</span><button class="principal" data-a="fase" data-f="${dest}">Sí, pasar</button><button data-a="cancelar">Cancelar</button>`
@@ -129,7 +154,7 @@ const PAGINAS = {
       <div class="campos"><label>Curso<select name="cursoId" id="fc" required>${datos.cursos.map(c => `<option value="${c.id}">${esc(c.nombre)}</option>`).join('')}</select></label>
       <label>Actividad<select name="actividadId" id="fa" required>${datos.actividades.map(a => `<option value="${a.id}">${esc(a.titulo)}</option>`).join('')}</select></label></div>
       <fieldset><legend>Minutos por fase (0 = sin límite)</legend><div class="campos"><label>Individual<input type="number" name="minIrat" value="15" min="0" max="240"></label><label>En equipo<input type="number" name="minTrat" value="20" min="0" max="240"></label><label>Casos<input type="number" name="minApp" value="20" min="0" max="240"></label></div></fieldset>
-      <fieldset><legend>Peso en la nota</legend><div class="campos"><label>Individual<input type="number" name="pesoIrat" value="40" min="0" max="100"></label><label>En equipo<input type="number" name="pesoTrat" value="40" min="0" max="100"></label><label>Casos<input type="number" name="pesoApp" value="20" min="0" max="100"></label><label>Nota máxima<input type="number" name="notaMaxima" value="100" min="1" max="1000"></label></div></fieldset>
+      <fieldset><legend>Peso en la nota</legend><div class="campos"><label>Individual<input type="number" name="pesoIrat" value="4" min="0" max="100" step="any"></label><label>En equipo<input type="number" name="pesoTrat" value="2" min="0" max="100" step="any"></label><label>Casos<input type="number" name="pesoApp" value="4" min="0" max="100" step="any"></label></div><p class="nota" id="maxima"></p></fieldset>
       <fieldset><legend>Seguridad</legend><label class="casilla"><input type="checkbox" name="vigilarIrat" checked> Vigilar la prueba individual</label><label class="casilla"><input type="checkbox" name="vigilarTrat" checked> Vigilar la prueba en equipo</label><label class="casilla"><input type="checkbox" name="barajar" checked> Barajar preguntas y opciones (desmárcalo si usas «todas las anteriores»)</label></fieldset>
       <button class="principal">Iniciar clase</button><p class="error" role="alert"></p></form>
     ${viejas.length ? `<h2>Clases anteriores</h2>${viejas.map(s => `<section class="hoja fila"><div><strong>${esc(s.titulo)}</strong><p>${esc(s.curso)} · ${fecha(s.creada)} · ${s.alumnos} estudiantes</p></div><div><button data-a="ir" data-n="vivo" data-id="${s.id}">Ver resultados</button> ${borrar('sesion', s.id)}</div></section>`).join('')}` : ''}`;
@@ -167,6 +192,7 @@ function dibujar() {
   barra.hidden = false;
   pintar(barra, `<strong>Clase TBL</strong><nav>${[['clases', 'Clases'], ['actividades', 'Actividades'], ['cursos', 'Cursos']].map(([k, t]) => `<button data-a="ir" data-n="${k}" ${k === base ? 'aria-current="page"' : ''}>${t}</button>`).join('')}</nav><button data-a="salir">Salir</button>`);
   if (pagina.nombre === 'vivo') { if (vivo) dibujarVivo(); } else pintar(app, PAGINAS[pagina.nombre](pagina));
+  calcularMaxima();
 }
 async function ir(nombre, id) {
   if (nombre !== 'vivo') { fuente?.close(); fuente = null; vivo = null; }
@@ -189,6 +215,7 @@ const ACCIONES = {
   pedirBorrar: d => { confirmar = { borrar: d.id }; dibujar(); }, cancelar: () => { confirmar = null; dibujar(); },
   fase: d => { confirmar = null; return enSesion('fase', { fase: d.f }); }, cerrar: () => { confirmar = null; return enSesion('cerrar'); },
   pedirPausa: () => { confirmar = { pausar: true }; dibujar(); }, pausar: () => { confirmar = null; return enSesion('pausar'); }, reanudar: d => enSesion('reanudar', { fase: d.f }),
+  asistencia: d => enSesion('asistencia', { alumno: d.id, fase: d.f, presente: !!d.v }),
   clave: () => { verClave = !verClave; dibujar(); }, liberar: d => enSesion('liberar', { pregunta: d.id, mostrar: !!d.v }),
   tiempo: d => enSesion('tiempo', { segundos: Number(d.s) }), alumno: d => enSesion('alumno', { alumno: d.id, accion: d.v }),
   apelacion: d => enSesion('apelacion', { apelacion: d.id, aceptar: !!d.v }),
@@ -200,6 +227,14 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-a]');
   if (b && !b.disabled) Promise.resolve(ACCIONES[b.dataset.a](b.dataset)).catch(x => brindis(x.message, 'alerta'));
 });
+// La nota máxima no se escribe: es la suma de los pesos que de verdad se califican.
+function calcularMaxima() {
+  const z = $('#maxima'); if (!z) return;
+  const f = z.closest('form'), a = datos.actividades.find(x => x.id === f.actividadId.value), casos = a?.casos.some(p => p.correcta);
+  const total = [f.pesoIrat, f.pesoTrat, ...(casos ? [f.pesoApp] : [])].reduce((t, x) => t + (Number(x.value) || 0), 0);
+  z.textContent = `Nota máxima: ${dec(total)}.${casos ? '' : ' Esta actividad no tiene casos calificables, así que su peso no cuenta; puedes repartirlo entre las otras dos.'}`;
+}
+document.addEventListener('input', calcularMaxima);
 document.addEventListener('change', async e => {
   if (e.target.id !== 'archivo') return;
   try { copia = JSON.parse(await e.target.files[0].text()); confirmar = { restaurar: true }; dibujar(); } catch { brindis('Ese archivo no se puede leer como copia de seguridad.', 'alerta'); }

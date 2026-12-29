@@ -51,7 +51,13 @@ En **Moodle**, añade un recurso *URL* con la dirección de la plataforma y conf
 
 Al terminar las apelaciones pulsa **Pausar clase**: los estudiantes dejan de ver las respuestas y todo queda guardado. El otro día abre **Clases → Abrir panel** y pulsa **Reanudar en: Casos**. Los estudiantes entran con el mismo código. No uses **Cerrar clase** hasta terminar del todo. Mientras está en pausa, ese curso no puede iniciar otra actividad.
 
-Quien no asistió aparece con 0 en lo individual y con la nota de su equipo en lo demás: revísalo antes de pasar las notas.
+### Asistencia y notas
+
+Cada clase tiene un **código de 4 cifras** que aparece en tu panel y en la vista para proyectar. Los estudiantes lo escriben una vez al entrar. Quien lo confirma y está conectado durante una fase queda presente en ella; quien falta tiene 0 en esa parte, aunque su equipo acierte. Si la clase se reanuda otro día, el código cambia.
+
+En la pestaña **Asistencia** puedes corregirlo a mano, también después de cerrar, y cada cambio queda anotado. Si alguien no puede escribir el código, usa **Admitir sin código** en su tarjeta.
+
+La nota es sobre 10: individual 4, equipo 2 y casos 4. Puedes cambiar los pesos al iniciar la clase; la nota máxima se calcula sola. Las clases anteriores a este cambio conservan su cálculo. El código demuestra que alguien lo recibió, no que esté en el aula: podrían enviárselo por mensaje.
 
 ### Proyectar sin mostrar respuestas
 
@@ -65,7 +71,7 @@ Pulsa **Vista para proyectar** y proyecta esa pestaña, no tu panel. No lleva no
 
 Una salida es un indicio, no una prueba: una notificación o una llamada también la provocan. Si alguien usa lector de pantalla u otra ayuda técnica, abre su tarjeta y pulsa **Quitar vigilancia**.
 
-Los límites (3 salidas o más de 30 segundos fuera) se cambian en [`politica.js`](politica.js).
+En la prueba en equipo las salidas solo avisan. Los límites de la individual (3 salidas o más de 30 segundos fuera) se cambian en [`politica.js`](politica.js).
 
 ## Desarrollo
 

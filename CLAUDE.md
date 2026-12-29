@@ -16,7 +16,7 @@ Plataforma TBL para la docente dueña del repositorio. No programa: explícale e
 - No poner preguntas reales ni datos de estudiantes en el repositorio.
 
 ## Decisiones
-- Avisar siempre al docente cuando alguien sale; bloquear a la tercera salida seria o tras 30 s fuera (`politica.js`). La desconexión avisa y nunca bloquea.
+- Avisar siempre al docente cuando alguien sale; bloquear a la tercera salida seria o tras 30 s fuera, solo en la prueba individual (`politica.js`). La desconexión avisa y nunca bloquea.
 - Sesiones de 1 hora: la primera cubre iRAT, tRAT y apelaciones; se usa «Pausar clase» y la segunda sigue con casos, discusión, pares y resultados.
 - Moodle se usa como puerta de entrada (recurso URL en ventana nueva).
 

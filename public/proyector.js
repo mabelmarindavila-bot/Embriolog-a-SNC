@@ -21,8 +21,8 @@ function pregunta() {
 function dibujar() {
   if (v.fase !== fase) { fase = v.fase; actual = 0; }
   barra.hidden = false;
-  pintar(barra, `<div><strong>${esc(v.titulo)}</strong><small>${esc(v.curso)}</small></div><span class="fase">${esc(NOMBRE_FASE[v.fase] || '')}</span><span id="reloj" hidden></span>`);
-  const aviso = TEXTO[v.fase] ? `<div class="cartel"><h1>${TEXTO[v.fase]}</h1>${v.fase === 'espera' ? `<p class="direccion">${esc(location.host)}</p><p>${v.conectados} de ${v.total} conectados</p>` : ''}${v.fase === 'irat' ? `<p>${v.entregaron} de ${v.total} entregaron</p>` : ''}</div>` : '';
+  pintar(barra, `<div><strong>${esc(v.titulo)}</strong><small>${esc(v.curso)}</small></div><span class="fase">${esc(NOMBRE_FASE[v.fase] || '')}</span>${v.codigo && v.fase !== 'espera' && v.fase !== 'fin' ? `<span class="codigo-dia"><small>Asistencia</small><b>${v.codigo}</b></span>` : ''}<span id="reloj" hidden></span>`);
+  const aviso = TEXTO[v.fase] ? `<div class="cartel"><h1>${TEXTO[v.fase]}</h1>${v.fase === 'espera' ? `<p class="direccion">${esc(location.host)}</p>${v.codigo ? `<p>Código de asistencia de hoy</p><p class="gigante">${v.codigo}</p>` : ''}<p>${v.conectados} de ${v.total} conectados</p>` : ''}${v.fase === 'irat' ? `<p>${v.entregaron} de ${v.total} entregaron</p>` : ''}</div>` : '';
   pintar(app, aviso + (v.equipos ? avance(v.equipos) : '') + (v.preguntas?.length ? pregunta() : ''));
   fijarReloj(v.restante);
 }

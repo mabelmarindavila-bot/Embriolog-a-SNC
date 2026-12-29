@@ -45,6 +45,7 @@ export async function crearServidor({ carpeta, baseDatos, clave, demora = 300, s
     porEnviar ??= setTimeout(() => {
       porEnviar = null;
       const lista = [...quienes]; quienes.clear();
+      for (const s of db.sesiones) if (!s.cerrada && T.registrarPresencia(s, enLinea)) guardar();
       lista.forEach(enviarAlumno);
       for (const d of docentes) {
         const s = db.sesiones.find(x => x.id === d.sesionId);
@@ -67,6 +68,7 @@ export async function crearServidor({ carpeta, baseDatos, clave, demora = 300, s
   // Quien deja de dar señales de vida durante una prueba también genera un aviso.
   const caidas = new Map();
   const ronda = setInterval(() => {
+    for (const s of db.sesiones) if (!s.cerrada && T.registrarPresencia(s, enLinea)) { guardar(); avisar(); }
     for (const s of db.sesiones) if (T.vigilada(s)) for (const a of s.alumnos) {
       const v = s.vig[a.id];
       if (!v?.dentro || enLinea(a.id)) { caidas.delete(a.id); continue; }
@@ -137,6 +139,7 @@ export async function crearServidor({ carpeta, baseDatos, clave, demora = 300, s
     if (!s) return json(res, { error: 'No hay ninguna clase abierta.' }, 409);
     let soloYo = false;
     switch (ruta) {
+      case 'asistencia': await espera(demora); try { T.confirmarAsistencia(s, id, d.codigo); } finally { guardar(); } break;
       case 'salida': T.salida(s, id, d.motivo, d.hace); break;
       case 'ingreso': T.ingreso(s, id, d); break;
       case 'intento': T.intento(s, id, d.motivo); soloYo = true; break;
@@ -184,6 +187,7 @@ export async function crearServidor({ carpeta, baseDatos, clave, demora = 300, s
         return emitir(res, 'vista', s ? c.vista(s, enLinea) : null);
       }
       if (ruta === 'notas.csv') return descargar(res, 'notas.csv', 'text/csv', T.csvNotas(buscar(q.get('id'))));
+      if (ruta === 'asistencia.csv') return descargar(res, 'asistencia.csv', 'text/csv', T.csvAsistencia(buscar(q.get('id'))));
       if (ruta === 'incidentes.csv') return descargar(res, 'incidentes.csv', 'text/csv', T.csvIncidentes(buscar(q.get('id'))));
       if (ruta === 'respaldo') return descargar(res, `respaldo-tbl-${new Date().toISOString().slice(0, 10)}.json`, 'application/json', JSON.stringify({ ...db, tokens: undefined }));
       return json(res, { error: 'No encontrado' }, 404);
@@ -205,14 +209,15 @@ export async function crearServidor({ carpeta, baseDatos, clave, demora = 300, s
       case 'sesion/borrar':
         if (!buscar(d.id).cerrada) throw new T.ErrorTBL('Cierra la clase antes de borrarla.');
         db.sesiones = db.sesiones.filter(s => s.id !== d.id); break;
-      case 'sesion/pausar': case 'sesion/reanudar': case 'sesion/fase': case 'sesion/tiempo': case 'sesion/cerrar': case 'sesion/alumno': case 'sesion/apelacion': case 'sesion/liberar': {
+      case 'sesion/pausar': case 'sesion/reanudar': case 'sesion/fase': case 'sesion/tiempo': case 'sesion/cerrar': case 'sesion/alumno': case 'sesion/apelacion': case 'sesion/liberar': case 'sesion/asistencia': {
         const s = buscar(d.id);
-        if (s.cerrada && ruta !== 'sesion/apelacion') throw new T.ErrorTBL('Esta clase ya está cerrada.');
+        if (s.cerrada && !['sesion/apelacion', 'sesion/asistencia'].includes(ruta)) throw new T.ErrorTBL('Esta clase ya está cerrada.');
         if (ruta === 'sesion/pausar') T.pausar(s);
         if (ruta === 'sesion/reanudar') T.reanudar(s, d.fase);
         if (ruta === 'sesion/fase') T.cambiarFase(s, d.fase);
         if (ruta === 'sesion/tiempo') T.sumarTiempo(s, d.segundos);
         if (ruta === 'sesion/alumno') T.accionDocente(s, d.alumno, d.accion);
+        if (ruta === 'sesion/asistencia') T.corregirAsistencia(s, d.alumno, d.fase, !!d.presente);
         if (ruta === 'sesion/liberar') T.liberar(s, d.pregunta, !!d.mostrar);
         if (ruta === 'sesion/apelacion') T.resolverApelacion(s, d.apelacion, !!d.aceptar);
         if (ruta === 'sesion/cerrar') { T.finVigilancia(s); s.cerrada = true; s.finFase = null; s.pausa = null; }

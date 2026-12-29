@@ -85,7 +85,7 @@ function dibujarCortina() {
   pintar(cortina, `<div class="hoja">${{
     inicio: `<h1 id="cortinaTitulo">${esc(NOMBRE_FASE[vista.fase])}</h1>
       <p>Esta prueba se hace en pantalla completa. Mientras dure:</p>
-      <ul><li>No cambies de pestaña, ventana ni aplicación.</li><li>Cierra o silencia las notificaciones.</li><li>Si sales, tu docente recibe un aviso con tu nombre y el tiempo que estuviste fuera.</li><li>Si sales varias veces, la prueba se bloquea.</li></ul>
+      <ul><li>No cambies de pestaña, ventana ni aplicación.</li><li>Cierra o silencia las notificaciones.</li><li>Si sales, tu docente recibe un aviso con tu nombre y el tiempo que estuviste fuera.</li>${vista.fase === 'irat' ? '<li>Si sales varias veces, la prueba se bloquea.</li>' : ''}</ul>
       <button class="principal" data-a="entrar">Entrar en pantalla completa</button>`,
     fuera: `<h1 id="cortinaTitulo">Saliste de la prueba</h1>
       <p>Tu docente ya recibió el aviso. El tiempo sigue corriendo: vuelve para continuar donde ibas.</p>
@@ -112,6 +112,7 @@ function bandaPortavoz() {
 
 const PANTALLAS = {
   sin_clase: () => `<section class="hoja centro"><h1>Todavía no hay clase abierta</h1><p>Deja esta página abierta. Empezará sola cuando tu docente inicie la actividad.</p><button data-a="salir">Usar otro código</button></section>`,
+  asistencia: v => `<form class="hoja entrada" id="asistencia"><h1>Confirma tu asistencia</h1><p>Hola, ${esc(v.yo.nombre)}. Escribe el código de 4 cifras que se muestra hoy en el aula.</p><label for="codigoDia">Código de hoy</label><input id="codigoDia" class="cifras" type="text" inputmode="numeric" autocomplete="off" maxlength="4" pattern="[0-9]{4}" required data-conservar><button class="principal">Confirmar</button><p class="error" role="alert"></p></form>`,
   pausa: v => `<section class="hoja centro"><h1>La clase está en pausa</h1><p><strong>${esc(v.titulo)}</strong></p><p>Todo lo que respondieron está guardado. Ya puedes cerrar esta página.</p><p>Para la próxima sesión, trae tu código personal: continuarán donde quedaron cuando tu docente reanude la clase.</p></section>`,
   espera: v => `<section class="hoja"><h1>${esc(v.titulo)}</h1><p>Hola, ${esc(v.yo.nombre)}. Estás en <strong>${esc(v.yo.equipo)}</strong>.</p>
     ${v.indicaciones ? `<p>${parrafos(v.indicaciones)}</p>` : ''}
@@ -157,8 +158,15 @@ const PANTALLAS = {
       ${p.opciones.map((o, j) => `<div class="revela ${o.id === p.correcta ? 'bien' : ''}"><p><b>${letra(j)}</b> ${esc(o.texto)}${o.id === p.correcta ? ' <em>Correcta</em>' : ''}</p>${p.equipos.filter(e => e.oid === o.id).map(e => `<p class="voto"><strong>${esc(e.equipo)}</strong>${e.texto ? ': ' + parrafos(e.texto) : ''}</p>`).join('')}</div>`).join('')}
       ${p.explicacion ? `<p class="explica">${parrafos(p.explicacion)}</p>` : ''}</section>`).join('')}`,
   pares: v => `<h1>Evalúa a tu equipo</h1><p>¿Cuánto aportó cada persona? Solo tu docente ve los puntajes y comentarios.</p>${v.companeros.map(c => { const e = v.pares[c.id]; return `<section class="hoja"><h2>${esc(c.nombre)}</h2><div class="escala" role="group" aria-label="Puntaje de ${esc(c.nombre)}">${[1, 2, 3, 4, 5].map(n => `<button data-a="par" data-c="${c.id}" data-n="${n}" aria-pressed="${e?.puntos === n}">${n}</button>`).join('')}<small>1: casi nada · 5: muchísimo</small></div><label for="pa-${c.id}">Comentario (opcional)</label><textarea id="pa-${c.id}" data-conservar rows="2" maxlength="1000">${esc(e?.comentario)}</textarea><button data-a="parTexto" data-c="${c.id}" ${e ? '' : 'disabled'}>Guardar comentario</button></section>`; }).join('') || '<p>No tienes compañeros que evaluar.</p>'}`,
-  fin: v => { const n = v.notas, f = x => x.toLocaleString('es', { maximumFractionDigits: 1 }); return `<section class="hoja"><h1>Tus resultados</h1><p class="grande">${f(n.final)}<small> de ${n.notaMaxima}</small></p><dl class="notas"><dt>Prueba individual</dt><dd>${n.aciertos} de ${n.total} (${f(n.irat)}%)</dd><dt>Prueba en equipo</dt><dd>${f(n.trat)}%</dd>${n.app == null ? '' : `<dt>Casos</dt><dd>${f(n.app)}%</dd>`}</dl></section>`; }
+  fin: v => {
+    if (!v.notas.partes) return finAntiguo(v);
+    const n = v.notas, f = x => x.toLocaleString('es', { maximumFractionDigits: 2 });
+    const fila = (t, x) => !x || x.estado === 'pendiente' ? '' : `<dt>${t}<small>${{ ausente: 'No asististe', sin_responder: 'Sin respuestas', presente: `${x.logrado} de ${x.total} ${x.unidad}` }[x.estado]}</small></dt><dd>${f(x.valor)} de ${f(x.peso)}</dd>`;
+    return `<section class="hoja"><h1>Tus resultados</h1><p class="grande">${f(n.final)}<small> de ${f(n.maxima)}</small></p><dl class="notas">${fila('Prueba individual', n.partes.irat)}${fila('Prueba en equipo', n.partes.trat)}${fila('Casos', n.partes.app)}</dl></section>`;
+  }
 };
+// Clases creadas antes de las notas por peso.
+const finAntiguo = (v) => { const n = v.notas, f = x => x.toLocaleString('es', { maximumFractionDigits: 1 }); return `<section class="hoja"><h1>Tus resultados</h1><p class="grande">${f(n.final)}<small> de ${n.notaMaxima}</small></p><dl class="notas"><dt>Prueba individual</dt><dd>${n.aciertos} de ${n.total} (${f(n.irat)}%)</dd><dt>Prueba en equipo</dt><dd>${f(n.trat)}%</dd>${n.app == null ? '' : `<dt>Casos</dt><dd>${f(n.app)}%</dd>`}</dl></section>`; };
 
 function dibujar() {
   const v = vista;
@@ -212,6 +220,11 @@ function pedirCodigo() {
 document.addEventListener('submit', async e => {
   e.preventDefault();
   const b = e.target.querySelector('button'); b.disabled = true;
+  if (e.target.id === 'asistencia') {
+    try { await api('/api/alumno/asistencia', { codigo: $('#codigoDia').value }); }
+    catch (x) { if (x.entrar) return pedirCodigo(); e.target.querySelector('.error').textContent = x.message; $('#codigoDia').select(); }
+    b.disabled = false; return;
+  }
   try { await api('/api/alumno/entrar', { codigo: $('#codigo').value }); conectar(); }
   catch (x) { $('#errorEntrada').textContent = x.message; b.disabled = false; }
 });

@@ -47,7 +47,7 @@ function marcar() {
 setInterval(marcar, 500);
 
 export const NOMBRE_FASE = {
-  pausa: 'En pausa',
+  pausa: 'En pausa', asistencia: 'Asistencia',
   espera: 'Inicio', irat: 'Prueba individual', trat: 'Prueba en equipo', apelaciones: 'Apelaciones', aclaracion: 'Aclaración',
   aplicacion: 'Casos', revelar: 'Discusión', pares: 'Evaluación de pares', fin: 'Resultados'
 };
