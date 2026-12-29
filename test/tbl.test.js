@@ -155,7 +155,7 @@ test('la explicación espera a la aclaración', () => {
 });
 
 test('la proyección no lleva claves ni nombres hasta liberar; el caso tampoco llega al estudiante', () => {
-  const { s, ids: [ana], en } = montar({ vigilarIrat: false, vigilarTrat: false });
+  const { s, ids: [ana], en } = montar({ pares: true, vigilarIrat: false, vigilarTrat: false });
   const [p] = s.actividad.rat, [c] = s.actividad.casos;
   for (const f of T.FASES) {
     T.cambiarFase(s, f);
@@ -242,6 +242,27 @@ test('las clases anteriores conservan su nota y no piden código', () => {
   T.registrarPresencia(s, () => true); T.pausar(s); T.reanudar(s, 'fin', Date.now() + 1e9);
   assert.equal(T.notas(s, s.alumnos[1]).final, 40); assert.equal(T.vistaAlumno(s, beto, () => true).notas.notaMaxima, 100);
   assert.match(T.csvNotas(s), /iRAT %/); T.vistaDocente(s, () => true);
+});
+
+test('pares: desactivada no aparece ni cuenta', () => {
+  const { s } = montar();
+  assert.ok(!T.fasesDe(s).includes('pares')); assert.throws(() => T.cambiarFase(s, 'pares'), /no válida/);
+  assert.equal(s.config.pesos.app, 4);
+});
+test('pares: con peso 1 el total sigue en 10, es anónima y sin autoevaluación', () => {
+  const { s, ids: [ana, beto, carla], en } = montar({ pares: true, vigilarIrat: false, vigilarTrat: false });
+  for (const f of ['irat', 'trat', 'aplicacion', 'pares']) { T.cambiarFase(s, f, 0); T.registrarPresencia(s, en, 1); }
+  assert.throws(() => T.evaluarPar(s, ana, ana, 5, ''), /compañeros/);
+  assert.throws(() => T.evaluarPar(s, ana, carla, 5, ''), /compañeros/);
+  T.evaluarPar(s, ana, beto, 3, 'secreto');
+  const nota = id => T.notas(s, s.alumnos.find(a => a.id === id));
+  assert.equal(nota(beto).maxima, 10); assert.ok(Math.abs(nota(beto).partes.pares.valor - .6) < 1e-9);
+  assert.equal(nota(ana).partes.pares.estado, 'sin_evaluar');
+  T.decidirPares(s, ana, 5); assert.equal(nota(ana).partes.pares.valor, 1);
+  assert.throws(() => T.decidirPares(s, beto, 5), /ya evaluó/);
+  for (const f of ['pares', 'fin']) { T.cambiarFase(s, f, 0); assert.ok(!JSON.stringify(T.vistaAlumno(s, beto, en)).includes('secreto')); }
+  T.corregirAsistencia(s, beto, 'pares', false); assert.equal(nota(beto).partes.pares.valor, 0);
+  assert.match(T.csvNotas(s), /Pares \(de 1\)/);
 });
 
 test('editar el curso conserva los códigos y reparte a quien no tiene equipo', () => {

@@ -86,6 +86,16 @@ const PESTANAS = {
     <div class="tabla"><table><thead><tr><th>Estudiante</th>${fs.map(f => `<th>${NOMBRE_FASE[f]}</th>`).join('')}</tr></thead><tbody>${alumnosDe(v).map(a => `<tr><td>${esc(a.nombre)}<small>${esc(a.equipo)}</small></td>${fs.map(f => { const x = a.asistencia[f], si = !!x?.presente; return `<td><span class="${si ? 'verde' : 'rojo'}">${si ? '✓ Presente' : '✗ Ausente'}</span>${x?.por === 'docente' ? '<small>corregido a mano</small>' : ''}<button class="mini" data-a="asistencia" data-id="${a.id}" data-f="${f}" data-v="${si ? '' : '1'}" aria-label="Marcar ${si ? 'ausente' : 'presente'} a ${esc(a.nombre)} en ${NOMBRE_FASE[f]}">Marcar ${si ? 'ausente' : 'presente'}</button></td>`; }).join('')}</tr>`).join('')}</tbody></table></div>
     ${v.cambiosAsistencia.length ? `<h2>Cambios a mano</h2><ul>${v.cambiosAsistencia.toReversed().map(c => `<li>${fecha(c.t)}, ${hora(c.t)}: ${esc(c.alumno)}, ${c.cambio} (${NOMBRE_FASE[c.fase]})</li>`).join('')}</ul>` : ''}`;
   },
+  pares: v => {
+    const as = alumnosDe(v), abierta = !v.abiertas || v.abiertas.pares;
+    if (!abierta) return '<p class="vacio">Las evaluaciones aparecerán aquí cuando abras la fase «Evaluación de pares».</p>';
+    const faltan = as.filter(a => a.notas.partes?.pares?.estado === 'sin_evaluar').length;
+    return `<p class="nota">${as.filter(a => a.debeEvaluar && a.evaluo === a.debeEvaluar).length} de ${as.length} completaron. Solo tú ves quién escribió cada comentario.</p>${faltan ? `<p class="banda falla"><strong>${faltan === 1 ? '1 persona no recibió' : `${faltan} personas no recibieron`} ninguna evaluación.</strong> Tienen 0 en esta parte hasta que decidas su puntaje.</p>` : ''}
+    <div class="tabla"><table><thead><tr><th>Estudiante</th><th>Completó</th><th>Promedio recibido</th><th>Comentarios recibidos</th></tr></thead><tbody>${as.map(a => {
+      const n = a.comentarios.length, est = a.notas.partes?.pares?.estado;
+      return `<tr><td>${esc(a.nombre)}<small>${esc(a.equipo)}</small></td><td>${!a.debeEvaluar ? '<small>Sin compañeros</small>' : `<span class="${a.evaluo === a.debeEvaluar ? 'verde' : 'rojo'}">${a.evaluo === a.debeEvaluar ? '✓' : '✗'} ${a.evaluo} de ${a.debeEvaluar}</span>`}</td>
+      <td>${n ? `<strong>${dec(a.notas.pares)}</strong> de 5<small>${n} ${n === 1 ? 'evaluación' : 'evaluaciones'}</small>` : v.config.pares ? `${a.paresDocente ? `<strong>${a.paresDocente}</strong> de 5<small>puesto por ti</small>` : '<span class="rojo">Sin evaluaciones</span>'}<span class="elige" role="group" aria-label="Puntaje de ${esc(a.nombre)}">${[1, 2, 3, 4, 5].map(k => `<button data-a="puntajePares" data-id="${a.id}" data-v="${k}" aria-pressed="${a.paresDocente === k}">${k}</button>`).join('')}</span>` : '–'}${est === 'ausente' ? '<small class="rojo">ausente en esta fase: 0</small>' : ''}</td><td class="largo">${comentarios(a) || '<small>–</small>'}</td></tr>`; }).join('')}</tbody></table></div>`;
+  },
   notas: v => v.reglas >= 2 ? tablaNotas(v) : `<p><a class="boton" href="/api/docente/notas.csv?id=${v.id}">Descargar notas</a> <a class="boton" href="/api/docente/incidentes.csv?id=${v.id}">Descargar registro de salidas</a></p><div class="tabla"><table><thead><tr><th>Estudiante</th><th>Equipo</th><th>Individual</th><th>En equipo</th><th>Casos</th><th>Nota / ${v.config.notaMaxima}</th><th>Pares</th><th>Salidas</th></tr></thead><tbody>${alumnosDe(v).map(a => `<tr><td>${esc(a.nombre)}${a.comentarios.filter(c => c.comentario).map(c => `<small>${esc(c.de)}: ${esc(c.comentario)}</small>`).join('')}</td><td>${esc(a.equipo)}</td><td>${num(a.notas.irat)}%</td><td>${num(a.notas.trat)}%</td><td>${a.notas.app == null ? '–' : num(a.notas.app) + '%'}</td><td><strong>${num(a.notas.final, 1)}</strong></td><td>${num(a.notas.pares, 1)}</td><td>${a.incidentes.filter(i => i.tipo === 'salida').length}</td></tr>`).join('')}</tbody></table></div>`
 };
 const dec = x => num(x, 2);
@@ -93,17 +103,18 @@ const comentarios = a => a.comentarios.filter(c => c.comentario).map(c => `<smal
 function celda(x) {
   if (!x) return '–';
   if (x.estado === 'pendiente') return '<small>Aún no se hace</small>';
+  if (x.estado === 'sin_evaluar') return '<strong>0</strong><small class="rojo">sin evaluaciones: decide en Pares</small>';
   if (x.estado === 'ausente') return '<strong>0</strong><small class="rojo">por ausencia</small>';
-  const por = x.estado === 'sin_responder' ? 'presente, sin responder' : x.logrado ? `${x.logrado} de ${x.total} ${x.unidad}` : 'por respuestas incorrectas';
+  const por = x.estado === 'sin_responder' ? 'presente, sin responder' : x.decidio ? 'puesto por ti' : x.logrado ? `${dec(x.logrado)} de ${x.total} ${x.unidad}` : 'por respuestas incorrectas';
   return `<strong>${dec(x.valor)}</strong><small>${por}</small>`;
 }
 function tablaNotas(v) {
   const p = v.config.pesos, as = alumnosDe(v), hayCasos = as.some(a => a.notas.partes.app);
   return `<p><a class="boton" href="/api/docente/notas.csv?id=${v.id}">Descargar notas</a> <a class="boton" href="/api/docente/incidentes.csv?id=${v.id}">Descargar registro de salidas</a></p>
-  <div class="tabla"><table><thead><tr><th>Estudiante</th><th>Individual<br>de ${dec(p.irat)}</th><th>En equipo<br>de ${dec(p.trat)}</th>${hayCasos ? `<th>Casos<br>de ${dec(p.app)}</th>` : ''}<th>Nota</th><th>Pares</th><th>Salidas</th></tr></thead><tbody>${as.map(a => `<tr><td>${esc(a.nombre)}<small>${esc(a.equipo)}</small>${comentarios(a)}</td><td>${celda(a.notas.partes.irat)}</td><td>${celda(a.notas.partes.trat)}</td>${hayCasos ? `<td>${celda(a.notas.partes.app)}</td>` : ''}<td><strong>${dec(a.notas.final)}</strong><small>de ${dec(a.notas.maxima)}</small></td><td>${num(a.notas.pares, 1)}</td><td>${a.incidentes.filter(i => i.tipo === 'salida').length}</td></tr>`).join('')}</tbody></table></div>
+  <div class="tabla"><table><thead><tr><th>Estudiante</th><th>Individual<br>de ${dec(p.irat)}</th><th>En equipo<br>de ${dec(p.trat)}</th>${hayCasos ? `<th>Casos<br>de ${dec(p.app)}</th>` : ''}${v.config.pares ? `<th>Pares<br>de ${dec(p.pares)}</th>` : ''}<th>Nota</th><th>Salidas</th></tr></thead><tbody>${as.map(a => `<tr><td>${esc(a.nombre)}<small>${esc(a.equipo)}</small></td><td>${celda(a.notas.partes.irat)}</td><td>${celda(a.notas.partes.trat)}</td>${hayCasos ? `<td>${celda(a.notas.partes.app)}</td>` : ''}${v.config.pares ? `<td>${celda(a.notas.partes.pares)}</td>` : ''}<td><strong>${dec(a.notas.final)}</strong><small>de ${dec(a.notas.maxima)}</small></td><td>${a.incidentes.filter(i => i.tipo === 'salida').length}</td></tr>`).join('')}</tbody></table></div>
   <p class="nota">La nota suma solo las fases que ya se hicieron. Las salidas de la pantalla son informativas: no bajan la nota.</p>`;
 }
-const ROTULO = { asistencia: 'Asistencia', vigilancia: 'Estudiantes', preguntas: 'Preguntas', apelaciones: 'Apelaciones', casos: 'Casos', notas: 'Notas' };
+const ROTULO = { asistencia: 'Asistencia', vigilancia: 'Estudiantes', preguntas: 'Preguntas', apelaciones: 'Apelaciones', casos: 'Casos', pares: 'Pares', notas: 'Notas' };
 function dibujarVivo() {
   const v = vivo, k = v.fases.indexOf(v.fase), sig = v.fases[k + 1], todos = alumnosDe(v), dentro = todos.filter(a => a.enLinea).length;
   const n = { fuera: todos.filter(a => a.fuera).length, bloq: todos.filter(a => a.bloqueado).length, pend: v.apelaciones.filter(x => x.estado === 'pendiente').length };
@@ -118,7 +129,7 @@ function dibujarVivo() {
       : `${sig ? `<button class="principal" data-a="pedirFase" data-f="${sig}">Pasar a: ${NOMBRE_FASE[sig]}</button>` : '<button class="principal" data-a="pedirCierre">Cerrar clase</button>'}
       ${v.restante != null ? '<button data-a="tiempo" data-s="60">+1 minuto</button><button data-a="tiempo" data-s="300">+5 minutos</button>' : ''}
       <a class="boton" href="/proyector?id=${v.id}" target="_blank" rel="noopener">Vista para proyectar</a><button data-a="pedirPausa">Pausar clase</button><button data-a="sonido" aria-pressed="${sonido}">Sonido: ${sonido ? 'sí' : 'no'}</button>${sig ? '<button data-a="pedirCierre">Cerrar clase</button>' : ''}`}</div>`}
-    <div class="pestanas" role="tablist">${Object.keys(PESTANAS).map(p => `<button role="tab" aria-selected="${p === pestana}" data-a="pestana" data-v="${p}">${ROTULO[p]}${p === 'apelaciones' && n.pend ? ` (${n.pend})` : ''}</button>`).join('')}</div>
+    <div class="pestanas" role="tablist">${Object.keys(PESTANAS).filter(p => p !== 'pares' || v.fases.includes('pares')).map(p => `<button role="tab" aria-selected="${p === pestana}" data-a="pestana" data-v="${p}">${ROTULO[p]}${p === 'apelaciones' && n.pend ? ` (${n.pend})` : ''}</button>`).join('')}</div>
     <div>${PESTANAS[pestana](v)}</div>`);
   fijarReloj(v.cerrada ? null : v.restante);
 }
@@ -154,7 +165,7 @@ const PAGINAS = {
       <div class="campos"><label>Curso<select name="cursoId" id="fc" required>${datos.cursos.map(c => `<option value="${c.id}">${esc(c.nombre)}</option>`).join('')}</select></label>
       <label>Actividad<select name="actividadId" id="fa" required>${datos.actividades.map(a => `<option value="${a.id}">${esc(a.titulo)}</option>`).join('')}</select></label></div>
       <fieldset><legend>Minutos por fase (0 = sin límite)</legend><div class="campos"><label>Individual<input type="number" name="minIrat" value="15" min="0" max="240"></label><label>En equipo<input type="number" name="minTrat" value="20" min="0" max="240"></label><label>Casos<input type="number" name="minApp" value="20" min="0" max="240"></label></div></fieldset>
-      <fieldset><legend>Peso en la nota</legend><div class="campos"><label>Individual<input type="number" name="pesoIrat" value="4" min="0" max="100" step="any"></label><label>En equipo<input type="number" name="pesoTrat" value="2" min="0" max="100" step="any"></label><label>Casos<input type="number" name="pesoApp" value="4" min="0" max="100" step="any"></label></div><p class="nota" id="maxima"></p></fieldset>
+      <fieldset><legend>Peso en la nota</legend><div class="campos"><label>Individual<input type="number" name="pesoIrat" value="4" min="0" max="100" step="any"></label><label>En equipo<input type="number" name="pesoTrat" value="2" min="0" max="100" step="any"></label><label>Casos<input type="number" name="pesoApp" value="4" min="0" max="100" step="any"></label><label id="cajaPares" hidden>Pares<input type="number" name="pesoPares" value="1" min="0" max="100" step="any"></label></div><label class="casilla"><input type="checkbox" name="pares"> Evaluación de pares en la plataforma</label><p class="nota" id="maxima"></p></fieldset>
       <fieldset><legend>Seguridad</legend><label class="casilla"><input type="checkbox" name="vigilarIrat" checked> Vigilar la prueba individual</label><label class="casilla"><input type="checkbox" name="vigilarTrat" checked> Vigilar la prueba en equipo</label><label class="casilla"><input type="checkbox" name="barajar" checked> Barajar preguntas y opciones (desmárcalo si usas «todas las anteriores»)</label></fieldset>
       <button class="principal">Iniciar clase</button><p class="error" role="alert"></p></form>
     ${viejas.length ? `<h2>Clases anteriores</h2>${viejas.map(s => `<section class="hoja fila"><div><strong>${esc(s.titulo)}</strong><p>${esc(s.curso)} · ${fecha(s.creada)} · ${s.alumnos} estudiantes</p></div><div><button data-a="ir" data-n="vivo" data-id="${s.id}">Ver resultados</button> ${borrar('sesion', s.id)}</div></section>`).join('')}` : ''}`;
@@ -215,6 +226,7 @@ const ACCIONES = {
   pedirBorrar: d => { confirmar = { borrar: d.id }; dibujar(); }, cancelar: () => { confirmar = null; dibujar(); },
   fase: d => { confirmar = null; return enSesion('fase', { fase: d.f }); }, cerrar: () => { confirmar = null; return enSesion('cerrar'); },
   pedirPausa: () => { confirmar = { pausar: true }; dibujar(); }, pausar: () => { confirmar = null; return enSesion('pausar'); }, reanudar: d => enSesion('reanudar', { fase: d.f }),
+  puntajePares: d => enSesion('pares', { alumno: d.id, puntos: Number(d.v) }),
   asistencia: d => enSesion('asistencia', { alumno: d.id, fase: d.f, presente: !!d.v }),
   clave: () => { verClave = !verClave; dibujar(); }, liberar: d => enSesion('liberar', { pregunta: d.id, mostrar: !!d.v }),
   tiempo: d => enSesion('tiempo', { segundos: Number(d.s) }), alumno: d => enSesion('alumno', { alumno: d.id, accion: d.v }),
@@ -231,17 +243,22 @@ document.addEventListener('click', e => {
 function calcularMaxima() {
   const z = $('#maxima'); if (!z) return;
   const f = z.closest('form'), a = datos.actividades.find(x => x.id === f.actividadId.value), casos = a?.casos.some(p => p.correcta);
-  const total = [f.pesoIrat, f.pesoTrat, ...(casos ? [f.pesoApp] : [])].reduce((t, x) => t + (Number(x.value) || 0), 0);
-  z.textContent = `Nota máxima: ${dec(total)}.${casos ? '' : ' Esta actividad no tiene casos calificables, así que su peso no cuenta; puedes repartirlo entre las otras dos.'}`;
+  $('#cajaPares').hidden = !f.pares.checked;
+  const total = [f.pesoIrat, f.pesoTrat, ...(casos ? [f.pesoApp] : []), ...(f.pares.checked ? [f.pesoPares] : [])].reduce((t, x) => t + (Number(x.value) || 0), 0);
+  z.textContent = `Nota en la plataforma: ${dec(total)}.${casos ? '' : ' Esta actividad no tiene casos calificables, así que su peso no cuenta; puedes repartirlo entre las otras dos.'}`;
 }
-document.addEventListener('input', calcularMaxima);
+document.addEventListener('input', e => {
+  // Al activar o quitar los pares, los casos ceden o recuperan 1 punto; un peso cambiado a mano se respeta.
+  if (e.target.name === 'pares') { const c = e.target.form.pesoApp, si = e.target.checked; if (c.value === (si ? '4' : '3')) c.value = si ? '3' : '4'; }
+  calcularMaxima();
+});
 document.addEventListener('change', async e => {
   if (e.target.id !== 'archivo') return;
   try { copia = JSON.parse(await e.target.files[0].text()); confirmar = { restaurar: true }; dibujar(); } catch { brindis('Ese archivo no se puede leer como copia de seguridad.', 'alerta'); }
 });
 const ENVIOS = {
   entrar: d => api('/api/docente/entrar', d).then(() => ir('clases')),
-  sesion: d => pedir('sesion/crear', { cursoId: d.cursoId, actividadId: d.actividadId, config: { ...d, vigilarIrat: !!d.vigilarIrat, vigilarTrat: !!d.vigilarTrat, barajar: !!d.barajar } }).then(r => ir('vivo', r.id)),
+  sesion: d => pedir('sesion/crear', { cursoId: d.cursoId, actividadId: d.actividadId, config: { ...d, vigilarIrat: !!d.vigilarIrat, vigilarTrat: !!d.vigilarTrat, barajar: !!d.barajar, pares: !!d.pares } }).then(r => ir('vivo', r.id)),
   actividad: d => pedir('actividad', d).then(() => { brindis('Actividad guardada.'); return ir('actividades'); }),
   curso: d => pedir('curso', d).then(r => { brindis('Curso guardado.'); return ir('codigos', r.id); })
 };

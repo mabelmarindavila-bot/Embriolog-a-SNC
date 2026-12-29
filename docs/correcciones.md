@@ -8,8 +8,9 @@ No debe romperse: reloj, +1 y +5 minutos, pausar y reanudar otro día, ocultar t
 |---|---|
 | 0. Copia de seguridad (`tbl_respaldo` en Neon, automática) | Hecho |
 | 1. Seguridad de las respuestas | Hecho y aprobado |
-| 2. Asistencia y notas | Hecho; falta el visto bueno |
-| 3 a 8 | Pendientes |
+| 2. Asistencia y notas | Hecho y aprobado |
+| 3. Evaluación de pares | Hecho; falta el visto bueno |
+| 4 a 8 | Pendientes |
 
 ## Decisiones
 - **Notas sobre 10.** Sin pares: individual 4, equipo 2, casos 4. Con pares: individual 4, equipo 2, casos 3, pares 1. (Sustituye los totales de los puntos 17 y 18.)
@@ -20,8 +21,8 @@ No debe romperse: reloj, +1 y +5 minutos, pausar y reanudar otro día, ocultar t
 - **Salidas:** bloqueo a la tercera en la individual; en equipo, solo aviso.
 - **Apelaciones:** los equipos ven la correcta al empezar, sin explicación. Si la docente acepta, se corrige también la individual, solo a los presentes en esa prueba.
 - **Tres intentos**, o menos si solo queda una opción por descarte (0 puntos).
-- **Casos:** cada etapa vale 10: 8 la respuesta correcta y 2 la justificación, que la docente marca como válida con un botón. La elección individual no puntúa. Etapa sin correcta: la justificación válida da 2; **por confirmar si es 2 de 2 o 2 de 10**.
-- **Pares:** promedio de 1 a 5 convertido en proporción (5 = todo). Si nadie evaluó a alguien, avisar y que decida la docente.
+- **Casos:** cada etapa vale 10: 8 la respuesta correcta y 2 la justificación, que la docente marca como válida con un botón. La elección individual no puntúa. Etapa sin correcta: la justificación válida da 2 de 2 (nota completa de esa etapa).
+- **Pares:** promedio de 1 a 5 convertido en proporción (5 = todo). Si nadie evaluó a alguien, avisar y que decida la docente (0 hasta entonces). Ausente en esa fase = 0, como en las demás.
 - Los integrantes siguen automáticamente la pregunta del portavoz.
 - **Fotos:** no se pueden impedir. Nombre muy tenue en el fondo y en una línea pequeña entre enunciado y opciones.
 

@@ -209,15 +209,16 @@ export async function crearServidor({ carpeta, baseDatos, clave, demora = 300, s
       case 'sesion/borrar':
         if (!buscar(d.id).cerrada) throw new T.ErrorTBL('Cierra la clase antes de borrarla.');
         db.sesiones = db.sesiones.filter(s => s.id !== d.id); break;
-      case 'sesion/pausar': case 'sesion/reanudar': case 'sesion/fase': case 'sesion/tiempo': case 'sesion/cerrar': case 'sesion/alumno': case 'sesion/apelacion': case 'sesion/liberar': case 'sesion/asistencia': {
+      case 'sesion/pausar': case 'sesion/reanudar': case 'sesion/fase': case 'sesion/tiempo': case 'sesion/cerrar': case 'sesion/alumno': case 'sesion/apelacion': case 'sesion/liberar': case 'sesion/asistencia': case 'sesion/pares': {
         const s = buscar(d.id);
-        if (s.cerrada && !['sesion/apelacion', 'sesion/asistencia'].includes(ruta)) throw new T.ErrorTBL('Esta clase ya está cerrada.');
+        if (s.cerrada && !['sesion/apelacion', 'sesion/asistencia', 'sesion/pares'].includes(ruta)) throw new T.ErrorTBL('Esta clase ya está cerrada.');
         if (ruta === 'sesion/pausar') T.pausar(s);
         if (ruta === 'sesion/reanudar') T.reanudar(s, d.fase);
         if (ruta === 'sesion/fase') T.cambiarFase(s, d.fase);
         if (ruta === 'sesion/tiempo') T.sumarTiempo(s, d.segundos);
         if (ruta === 'sesion/alumno') T.accionDocente(s, d.alumno, d.accion);
         if (ruta === 'sesion/asistencia') T.corregirAsistencia(s, d.alumno, d.fase, !!d.presente);
+        if (ruta === 'sesion/pares') T.decidirPares(s, d.alumno, d.puntos);
         if (ruta === 'sesion/liberar') T.liberar(s, d.pregunta, !!d.mostrar);
         if (ruta === 'sesion/apelacion') T.resolverApelacion(s, d.apelacion, !!d.aceptar);
         if (ruta === 'sesion/cerrar') { T.finVigilancia(s); s.cerrada = true; s.finFase = null; s.pausa = null; }

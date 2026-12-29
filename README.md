@@ -44,7 +44,7 @@ En **Moodle**, añade un recurso *URL* con la dirección de la plataforma y conf
 | Aclaración | Explicación de cada pregunta |
 | Casos | Todos los equipos resuelven los mismos casos |
 | Discusión | Las decisiones de todos los equipos se muestran a la vez |
-| Evaluación de pares | De 1 a 5; no entra en la nota |
+| Evaluación de pares | Opcional: se activa al iniciar la clase. De 1 a 5, con peso 1 de 10 |
 | Resultados | Nota ponderada |
 
 ### Repartir una actividad en dos sesiones
