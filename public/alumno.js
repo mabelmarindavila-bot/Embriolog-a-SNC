@@ -125,13 +125,16 @@ const PANTALLAS = {
       <div class="entrega"><span>${n} de ${total} respondidas. Se guardan solas.</span>${confirmar === 'entregar' ? `<span>${n < total ? `Te faltan ${total - n}. ` : ''}Ya no podrás cambiarlas.</span><button data-a="cancelar">Seguir revisando</button><button class="principal" data-a="entregar">Entregar prueba</button>` : '<button data-a="pedirEntrega">Entregar prueba</button>'}</div>`;
   },
   trat: v => {
-    const p = v.preguntas[actual], yo = v.portavoz?.soyYo;
-    return `${bandaPortavoz()}${navegador(v.preguntas, q => q.correcta)}<section class="hoja"><p class="cuenta">Pregunta ${actual + 1} de ${v.preguntas.length}</p><h1 class="enunciado">${parrafos(p.texto)}</h1>${imagen(p)}
+    const p = v.preguntas[actual], yo = v.portavoz?.soyYo, listas = v.preguntas.filter(q => q.correcta).length, total = v.preguntas.length;
+    const cierre = listas === total
+      ? `<div class="banda lista" role="status"><span><strong>Prueba en equipo enviada.</strong> ${v.preguntas.reduce((t, q) => t + q.puntos, 0)} de ${total * 4} puntos. Quédense en esta pantalla: su docente abrirá la siguiente fase.</span></div>`
+      : `<p class="nota">${listas} de ${total} resueltas. Cada respuesta se envía al confirmarla.</p>`;
+    return `${listas === total ? cierre : ''}${bandaPortavoz()}${navegador(v.preguntas, q => q.correcta)}<section class="hoja"><p class="cuenta">Pregunta ${actual + 1} de ${v.preguntas.length}</p><h1 class="enunciado">${parrafos(p.texto)}</h1>${imagen(p)}
       <div class="opciones">${p.opciones.map((o, i) => {
         const bien = p.correcta === o.id, mal = p.intentos.includes(o.id) && !bien;
         return `<button data-a="trat" data-p="${p.id}" data-o="${o.id}" class="${bien ? 'bien' : mal ? 'mal' : ''} ${confirmar === o.id ? 'elegida' : ''}" ${!yo || p.correcta || mal ? 'disabled' : ''}><b>${letra(i)}</b><span>${esc(o.texto)}</span>${bien ? '<em>Correcta</em>' : mal ? '<em>No es</em>' : confirmar === o.id ? '<em>Toca otra vez para confirmar</em>' : ''}</button>`;
       }).join('')}</div>
-      <p class="nota">${p.correcta ? `Resuelta: ${p.puntos} de 4 puntos.` : 'Aciertan al primer intento: 4 puntos. Al segundo: 2. Al tercero: 1.'}</p>${pasos(v.preguntas.length)}</section>`;
+      <p class="nota">${p.correcta ? `Resuelta: ${p.puntos} de 4 puntos.` : 'Aciertan al primer intento: 4 puntos. Al segundo: 2. Al tercero: 1.'}</p>${pasos(total)}</section>${listas === total ? '' : cierre}`;
   },
   apelaciones: v => {
     const yo = v.portavoz?.soyYo;
@@ -143,7 +146,7 @@ const PANTALLAS = {
   },
   aplicacion: v => {
     const yo = v.portavoz?.soyYo;
-    return `<h1>Casos de aplicación</h1><p>Todos los equipos resuelven lo mismo. Las respuestas se muestran a la vez al final.</p>${bandaPortavoz()}
+    return `<h1>Casos de aplicación</h1><p>Todos los equipos resuelven lo mismo. Las respuestas se muestran a la vez al final.</p>${v.preguntas.every(p => p.respuesta) ? '<div class="banda lista" role="status"><span><strong>Casos enviados.</strong> Pueden cambiar las respuestas hasta que su docente abra la discusión.</span></div>' : ''}${bandaPortavoz()}
     ${v.preguntas.map((p, i) => `<section class="hoja"><p class="cuenta">Caso ${i + 1}</p><h2 class="enunciado">${parrafos(p.texto)}</h2>${imagen(p)}
       <div class="opciones">${p.opciones.map((o, j) => `<button data-a="caso" data-p="${p.id}" data-o="${o.id}" aria-pressed="${p.respuesta?.oid === o.id}" ${yo ? '' : 'disabled'}><b>${letra(j)}</b><span>${esc(o.texto)}</span></button>`).join('')}</div>
       ${yo ? `<label for="ca-${p.id}">¿Por qué?</label><textarea id="ca-${p.id}" data-conservar rows="3" maxlength="2000">${esc(p.respuesta?.texto)}</textarea><button data-a="casoTexto" data-p="${p.id}" ${p.respuesta ? '' : 'disabled'}>Guardar justificación</button>` : p.respuesta?.texto ? `<p class="nota">${parrafos(p.respuesta.texto)}</p>` : ''}</section>`).join('')}`;

@@ -121,7 +121,7 @@ test('el CSV neutraliza fórmulas', () => {
 
 test('servidor: permisos, dispositivo único y persistencia', async () => {
   const carpeta = fs.mkdtempSync(path.join(os.tmpdir(), 'tbl-'));
-  const abrir = async () => { const x = crearServidor({ carpeta, clave: 'clave-de-prueba', demora: 0 }); await new Promise(r => x.listen(0, r)); return [x, `http://localhost:${x.address().port}`]; };
+  const abrir = async () => { const x = await crearServidor({ carpeta, clave: 'clave-de-prueba', demora: 0 }); await new Promise(r => x.listen(0, r)); return [x, `http://localhost:${x.address().port}`]; };
   let [srv, url] = await abrir();
   const post = async (r, d, cookie = '') => { const x = await fetch(url + '/api/' + r, { method: 'POST', headers: { 'Content-Type': 'application/json', cookie }, body: JSON.stringify(d) }); return { estado: x.status, d: await x.json(), cookie: x.headers.get('set-cookie')?.split(';')[0] }; };
   try {
@@ -137,7 +137,7 @@ test('servidor: permisos, dispositivo único y persistencia', async () => {
     const a2 = (await post('alumno/entrar', { codigo: codigo.toLowerCase() })).cookie;
     assert.equal((await post('alumno/latido', {}, a1)).estado, 401);
     assert.equal((await post('alumno/latido', {}, a2)).estado, 200);
-    srv.apagar(); [srv, url] = await abrir();
+    await srv.apagar(); [srv, url] = await abrir();
     assert.equal((await post('alumno/latido', {}, a2)).estado, 200);
-  } finally { srv.apagar(); fs.rmSync(carpeta, { recursive: true }); }
+  } finally { await srv.apagar(); fs.rmSync(carpeta, { recursive: true }); }
 });

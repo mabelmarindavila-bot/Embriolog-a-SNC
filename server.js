@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { abrirAlmacen } from './lib/almacen.js';
+import { abrirArchivo, abrirPostgres } from './lib/almacen.js';
 import * as T from './lib/tbl.js';
 import { leerPreguntas } from './lib/preguntas.js';
 
@@ -18,20 +18,24 @@ const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inl
 const hash = t => createHash('sha256').update(t).digest('hex');
 const DIA = 86400000;
 
-export function crearServidor({ carpeta, clave, demora = 300, sinLatidoMs = 25000 }) {
-  const { db, guardar, volcar } = abrirAlmacen(carpeta, () => {
+export async function crearServidor({ carpeta, baseDatos, clave, demora = 300, sinLatidoMs = 25000 }) {
+  const docentes = new Set();  // { res, sesionId }
+  const emitir = (res, evento, datos) => res.write(`event: ${evento}\ndata: ${JSON.stringify(datos)}\n\n`);
+  const inicial = () => {
     const nuevo = { version: 1, cursos: [], actividades: [], sesiones: [], tokens: { docente: {}, alumnos: {} } };
     const leer = f => fs.readFileSync(path.join(RAIZ, 'ejemplos', f), 'utf8');
     T.guardarActividad(nuevo, { titulo: 'Neuroembriología: del cigoto al circuito', enlace: '/material/neuroembriologia.html', indicaciones: 'Repasa el recurso interactivo antes de empezar. Cuando comience la prueba individual ya no podrás consultarlo.', rat: leer('rat.txt'), casos: leer('casos.txt') });
     T.guardarCurso(nuevo, { nombre: 'Curso de prueba', lista: 'Ana Prueba; Equipo 1\nBeto Prueba; Equipo 1\nCarla Prueba; Equipo 2\nDiego Prueba; Equipo 2' });
     return nuevo;
-  });
+  };
+  const avisarGuardado = () => { for (const d of docentes) emitir(d.res, 'guardado', { error: almacen.error }); };
+  const almacen = baseDatos ? await abrirPostgres(baseDatos, inicial, avisarGuardado) : abrirArchivo(carpeta, inicial, avisarGuardado);
+  const { db, guardar } = almacen;
+  guardar();
 
   /* ---------- Conexiones en vivo ---------- */
   const alumnos = new Map();   // alumnoId → { res, latido }
-  const docentes = new Set();  // { res, sesionId }
   const enLinea = id => alumnos.has(id) && Date.now() - alumnos.get(id).latido < sinLatidoMs;
-  const emitir = (res, evento, datos) => res.write(`event: ${evento}\ndata: ${JSON.stringify(datos)}\n\n`);
   const enviarAlumno = id => { const c = alumnos.get(id); if (c) emitir(c.res, 'vista', T.vistaAlumno(T.sesionDeAlumno(db, id), id, enLinea)); };
 
   let porEnviar = null; const quienes = new Set();
@@ -151,6 +155,7 @@ export function crearServidor({ carpeta, clave, demora = 300, sinLatidoMs = 2500
 
   /* ---------- Rutas del docente ---------- */
   const resumen = () => ({
+    guardado: { tipo: almacen.tipo, error: almacen.error },
     cursos: db.cursos, actividades: db.actividades,
     sesiones: db.sesiones.map(s => ({ id: s.id, titulo: s.actividad.titulo, curso: s.cursoNombre, creada: s.creada, cerrada: s.cerrada, alumnos: s.alumnos.length })).reverse()
   });
@@ -174,6 +179,7 @@ export function crearServidor({ carpeta, clave, demora = 300, sinLatidoMs = 2500
         abrirSSE(res);
         const c = { res, sesionId: q.get('id') };
         docentes.add(c); res.on('close', () => docentes.delete(c));
+        emitir(res, 'guardado', { error: almacen.error });
         const s = db.sesiones.find(x => x.id === c.sesionId);
         return emitir(res, 'vista', s ? T.vistaDocente(s, enLinea) : null);
       }
@@ -237,9 +243,10 @@ export function crearServidor({ carpeta, clave, demora = 300, sinLatidoMs = 2500
       json(res, { error: e instanceof T.ErrorTBL ? e.message : 'Algo falló en el servidor. Inténtalo de nuevo.' }, e instanceof T.ErrorTBL ? 400 : 500);
     }
   });
-  servidor.apagar = () => {
+  servidor.apagar = async () => {
     clearInterval(pulso); clearInterval(ronda); clearTimeout(porEnviar);
-    volcar(); servidor.close(); servidor.closeAllConnections();
+    servidor.close(); servidor.closeAllConnections();
+    return almacen.cerrar();
   };
   return servidor;
 }
@@ -257,11 +264,21 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     console.log(`\n  Contraseña del docente: ${clave}   (guardada en ${archivo})`);
   }
   const puerto = Number(process.env.PORT) || 3000;
-  const servidor = crearServidor({ carpeta, clave });
+  const baseDatos = process.env.DATABASE_URL;
+  let servidor;
+  for (let intento = 1; !servidor; intento++) {
+    try { servidor = await crearServidor({ carpeta, baseDatos, clave }); }
+    catch (e) {
+      console.error(`No se pudieron abrir los datos (intento ${intento} de 5): ${e.message}`);
+      if (!baseDatos || intento === 5) process.exit(1);
+      await new Promise(r => setTimeout(r, 3000));
+    }
+  }
+  console.log(baseDatos ? '\n  Datos: base de datos en la nube' : `\n  Datos: ${carpeta}`);
   servidor.listen(puerto, () => {
     console.log(`\n  Docente:      http://localhost:${puerto}/docente`);
     for (const r of Object.values(os.networkInterfaces()).flat()) if (r.family === 'IPv4' && !r.internal) console.log(`  Estudiantes:  http://${r.address}:${puerto}   (en la misma red wifi)`);
     console.log('');
   });
-  for (const senal of ['SIGINT', 'SIGTERM']) process.on(senal, () => { servidor.apagar(); process.exit(0); });
+  for (const senal of ['SIGINT', 'SIGTERM']) process.on(senal, async () => { await servidor.apagar(); process.exit(0); });
 }

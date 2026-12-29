@@ -5,7 +5,7 @@ Plataforma de Aprendizaje Basado en Equipos con vigilancia durante las pruebas. 
 ## Probarla en tu computador
 
 1. Instala [Node.js](https://nodejs.org) (versión 20 o posterior).
-2. Descarga este repositorio y, dentro de la carpeta, ejecuta `node server.js`. No hay que instalar nada más.
+2. Descarga este repositorio y, dentro de la carpeta, ejecuta `node server.js`. No hay que instalar nada más, salvo que uses una base de datos (`npm install`).
 3. Abre `http://localhost:3000/docente`. La contraseña aparece en la terminal.
 4. En **Cursos → Ver códigos** están los códigos de los estudiantes. Para hacer de estudiante, usa otro navegador o una ventana de incógnito en `http://localhost:3000`.
 
@@ -15,19 +15,21 @@ En la misma red wifi, los estudiantes pueden entrar por la dirección que muestr
 
 `render.yaml` trae la configuración para el **plan gratuito** de Render: *New → Blueprint*, elige este repositorio y escribe tu contraseña (mínimo 10 caracteres) cuando la pida.
 
-El plan gratuito se duerme tras un rato sin visitas y **borra los datos** al dormirse o reiniciarse. Rutina para cada clase:
+El plan gratuito se duerme tras un rato sin visitas (tarda cerca de un minuto en despertar) y borra su disco. Para conservar los datos, conecta una base de datos gratuita:
 
-1. Unos minutos antes, abre `/docente` (tarda cerca de un minuto en despertar) y restaura tu copia en **Cursos → Copia de seguridad**. Los códigos de los estudiantes vuelven a ser los mismos.
-2. Mantén el panel abierto durante la clase.
-3. Al terminar, descarga las notas y una copia nueva **antes de cerrar**.
+1. Crea una cuenta y un proyecto en [Neon](https://neon.com).
+2. Copia la dirección que empieza por `postgresql://` (botón **Connect**).
+3. En Render, abre el servicio → **Environment** → añade `DATABASE_URL` con esa dirección y guarda.
+4. En **Cursos → Copia de seguridad** debe decir «Base de datos conectada».
 
-Para no depender de las copias, usa un alojamiento de Node.js con disco permanente, un solo proceso y HTTPS.
+La dirección contiene una contraseña: no la compartas ni la subas a GitHub. Descarga de todos modos una copia de vez en cuando. No publiques cambios ni reinicies el servicio durante una clase, porque podrían perderse las respuestas de ese momento.
 
 En **Moodle**, añade un recurso *URL* con la dirección de la plataforma y configúralo para abrirse en una ventana nueva (incrustado no funciona).
 
 | Variable | Para qué |
 |---|---|
 | `CLAVE_DOCENTE` | Contraseña del panel. Si falta, se genera una y se guarda en `data/`. |
+| `DATABASE_URL` | Base PostgreSQL donde guardar los datos. Si falta, se usa el disco. |
 | `CARPETA_DATOS` | Dónde se guardan los datos. Por defecto, `data/`. |
 | `PORT` | Puerto. Por defecto, 3000. |
 

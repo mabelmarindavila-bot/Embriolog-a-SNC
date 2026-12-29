@@ -1,16 +1,17 @@
 # Despliegue GRATUITO en Render (https://render.com).
-# Este plan no tiene disco: al reiniciarse o dormirse se borran los datos.
-# Descarga una copia en Cursos → Copia de seguridad y restáurala antes de cada clase.
-# Con un plan de pago puedes añadir un disco y apuntar CARPETA_DATOS a él.
+# Este plan no tiene disco, así que los datos se guardan en una base PostgreSQL
+# externa (por ejemplo Neon, gratuita). Sin DATABASE_URL se borran al reiniciarse.
 services:
   - type: web
     name: tbl-embriologia
     runtime: node
     plan: free
-    buildCommand: "true"
+    buildCommand: npm ci --omit=dev
     startCommand: node server.js
     envVars:
       - key: NODE_VERSION
         value: "22"
       - key: CLAVE_DOCENTE
         sync: false # Render te la pide al crear el servicio
+      - key: DATABASE_URL
+        sync: false

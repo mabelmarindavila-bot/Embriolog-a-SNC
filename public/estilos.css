@@ -42,6 +42,8 @@ fieldset{border:0;padding:0;margin:0 0 18px}legend{font-weight:600;margin-bottom
 .pasos{display:flex;justify-content:space-between}
 .entrega,.banda{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:14px}.entrega span:first-child,.banda span{margin-right:auto}
 .banda{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px 16px}.banda.activa{background:var(--suave);border-color:var(--accent)}
+.banda.lista{background:var(--verde-s);border-color:var(--verde)}
+.banda.falla{display:block;background:var(--rojo-s);border-color:var(--rojo)}
 .lamina{max-width:100%;max-height:50vh;border-radius:10px;display:block}
 .equipo{list-style:none;padding:0}.equipo li{padding:8px 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between}.equipo .on small{color:var(--verde)}
 .lista-op{list-style:none;padding:0}.lista-op li{padding:6px 10px;border-radius:8px}.explica{background:var(--surface-2);padding:12px 14px;border-radius:10px}
