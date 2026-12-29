@@ -3,7 +3,7 @@
 # externa (por ejemplo Neon, gratuita). Sin DATABASE_URL se borran al reiniciarse.
 services:
   - type: web
-    name: tbl-embriologia
+    name: teambasedlearning-mmd
     runtime: node
     plan: free
     buildCommand: npm ci --omit=dev
