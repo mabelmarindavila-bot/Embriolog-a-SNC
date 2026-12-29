@@ -157,7 +157,7 @@ export async function crearServidor({ carpeta, baseDatos, clave, demora = 300, s
   const resumen = () => ({
     guardado: { tipo: almacen.tipo, error: almacen.error },
     cursos: db.cursos, actividades: db.actividades,
-    sesiones: db.sesiones.map(s => ({ id: s.id, titulo: s.actividad.titulo, curso: s.cursoNombre, creada: s.creada, cerrada: s.cerrada, alumnos: s.alumnos.length })).reverse()
+    sesiones: db.sesiones.map(s => ({ id: s.id, titulo: s.actividad.titulo, curso: s.cursoNombre, creada: s.creada, cerrada: s.cerrada, pausada: !!s.pausa, fase: s.fase, alumnos: s.alumnos.length })).reverse()
   });
   async function rutaDocente(req, res, ruta, q) {
     if (ruta === 'entrar') {
@@ -205,14 +205,16 @@ export async function crearServidor({ carpeta, baseDatos, clave, demora = 300, s
       case 'sesion/borrar':
         if (!buscar(d.id).cerrada) throw new T.ErrorTBL('Cierra la clase antes de borrarla.');
         db.sesiones = db.sesiones.filter(s => s.id !== d.id); break;
-      case 'sesion/fase': case 'sesion/tiempo': case 'sesion/cerrar': case 'sesion/alumno': case 'sesion/apelacion': {
+      case 'sesion/pausar': case 'sesion/reanudar': case 'sesion/fase': case 'sesion/tiempo': case 'sesion/cerrar': case 'sesion/alumno': case 'sesion/apelacion': {
         const s = buscar(d.id);
         if (s.cerrada && ruta !== 'sesion/apelacion') throw new T.ErrorTBL('Esta clase ya está cerrada.');
+        if (ruta === 'sesion/pausar') T.pausar(s);
+        if (ruta === 'sesion/reanudar') T.reanudar(s, d.fase);
         if (ruta === 'sesion/fase') T.cambiarFase(s, d.fase);
         if (ruta === 'sesion/tiempo') T.sumarTiempo(s, d.segundos);
         if (ruta === 'sesion/alumno') T.accionDocente(s, d.alumno, d.accion);
         if (ruta === 'sesion/apelacion') T.resolverApelacion(s, d.apelacion, !!d.aceptar);
-        if (ruta === 'sesion/cerrar') { T.finVigilancia(s); s.cerrada = true; s.finFase = null; }
+        if (ruta === 'sesion/cerrar') { T.finVigilancia(s); s.cerrada = true; s.finFase = null; s.pausa = null; }
         avisar(todos(s)); break;
       }
       case 'restaurar': {

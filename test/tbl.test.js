@@ -104,6 +104,26 @@ test('tRAT: 4-2-1-0, solo el portavoz, y la apelación aceptada devuelve los pun
   assert.equal(T.notas(s, s.alumnos.find(a => a.id === carla)).irat, 0);
 });
 
+test('pausar oculta todo, congela el reloj y conserva el trabajo', () => {
+  const { s, ids: [ana], en } = montar({ minIrat: 10 });
+  T.cambiarFase(s, 'irat', 0); T.ingreso(s, ana, {}, 0);
+  const p = s.actividad.rat[0];
+  T.responderIrat(s, ana, p.id, p.correcta, 1);
+  T.accionDocente(s, ana, 'bloquear');
+  T.pausar(s, 240000);
+  const v = T.vistaAlumno(s, ana, en);
+  assert.equal(v.fase, 'pausa'); assert.equal(v.preguntas, undefined);
+  assert.throws(() => T.responderIrat(s, ana, p.id, p.correcta, 240001), /pausa/);
+  assert.throws(() => T.cambiarFase(s, 'trat'), /pausa/);
+  const dosDias = 172800000;
+  T.reanudar(s, null, dosDias);
+  assert.equal(s.finFase, dosDias + 360000);
+  assert.equal(s.irat[ana].resp[p.id], p.correcta);
+  assert.equal(T.vigDe(s, ana).bloqueado, true);
+  T.pausar(s, dosDias); T.reanudar(s, 'aplicacion', dosDias);
+  assert.equal(s.fase, 'aplicacion'); assert.equal(s.finFase, dosDias + 1200000);
+});
+
 test('editar el curso conserva los códigos y reparte a quien no tiene equipo', () => {
   const { db, c } = montar();
   const antes = c.alumnos[0].codigo;

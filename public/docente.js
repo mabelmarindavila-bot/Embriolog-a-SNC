@@ -77,12 +77,14 @@ function dibujarVivo() {
   const dest = confirmar?.fase;
   pintar(app, `${fallaGuardado ? `<p class="banda falla" role="alert"><strong>${esc(fallaGuardado)}</strong> La clase puede seguir y se reintenta cada pocos segundos. Descarga una copia en Cursos si este aviso no desaparece.</p>` : ''}<div class="cab"><div><h1>${esc(v.titulo)}</h1><p>${esc(v.curso)} · ${dentro} de ${todos.length} conectados${n.fuera ? ` · <strong class="rojo">${n.fuera} fuera</strong>` : ''}${n.bloq ? ` · <strong class="rojo">${n.bloq} en bloqueo</strong>` : ''}</p></div><span id="reloj" hidden></span></div>
     ${v.cerrada ? '<p class="banda">Clase cerrada. Aún puedes ver resultados y resolver apelaciones.</p>' : `
-    <ol class="ruta">${v.fases.map((f, i) => `<li class="${i < k ? 'pasada' : ''}"><button data-a="pedirFase" data-f="${f}" ${f === v.fase ? 'aria-current="step" disabled' : ''}>${NOMBRE_FASE[f]}</button></li>`).join('')}</ol>
+    ${v.pausa ? `<div class="banda activa"><span><strong>Clase en pausa</strong> desde el ${fecha(v.pausa.desde)}, en ${NOMBRE_FASE[v.fase]}. Los estudiantes no ven nada.${v.pausa.restante != null ? ` Quedaban ${Math.ceil(v.pausa.restante / 60000)} min.` : ''}</span></div>` : ''}<ol class="ruta">${v.fases.map((f, i) => `<li class="${i < k ? 'pasada' : ''}"><button data-a="pedirFase" data-f="${f}" ${f === v.fase ? 'aria-current="step" disabled' : v.pausa ? 'disabled' : ''}>${NOMBRE_FASE[f]}</button></li>`).join('')}</ol>
     <div class="mandos">${dest ? `<span>¿Pasar a todos a <strong>${NOMBRE_FASE[dest]}</strong>?${v.fases.indexOf(dest) < k ? ' Es una fase anterior: puede que ya hayan visto respuestas.' : ''}</span><button class="principal" data-a="fase" data-f="${dest}">Sí, pasar</button><button data-a="cancelar">Cancelar</button>`
-      : confirmar?.cerrar ? '<span>¿Cerrar la clase? Los estudiantes dejarán de verla.</span><button class="principal" data-a="cerrar">Sí, cerrar</button><button data-a="cancelar">Cancelar</button>'
+      : confirmar?.cerrar ? '<span>¿Cerrar la clase definitivamente? No se puede reabrir; si van a seguir otro día, usa Pausar.</span><button class="principal" data-a="cerrar">Sí, cerrar</button><button data-a="cancelar">Cancelar</button>'
+      : confirmar?.pausar ? '<span>¿Pausar la clase? Todo queda guardado y podrás seguir otro día.</span><button class="principal" data-a="pausar">Sí, pausar</button><button data-a="cancelar">Cancelar</button>'
+      : v.pausa ? `<button class="principal" data-a="reanudar" data-f="${v.fase}">Reanudar en: ${NOMBRE_FASE[v.fase]}</button>${sig ? `<button data-a="reanudar" data-f="${sig}">Reanudar en: ${NOMBRE_FASE[sig]}</button>` : ''}<button data-a="pedirCierre">Cerrar clase</button>`
       : `${sig ? `<button class="principal" data-a="pedirFase" data-f="${sig}">Pasar a: ${NOMBRE_FASE[sig]}</button>` : '<button class="principal" data-a="pedirCierre">Cerrar clase</button>'}
       ${v.restante != null ? '<button data-a="tiempo" data-s="60">+1 minuto</button><button data-a="tiempo" data-s="300">+5 minutos</button>' : ''}
-      <button data-a="sonido" aria-pressed="${sonido}">Sonido: ${sonido ? 'sí' : 'no'}</button>${sig ? '<button data-a="pedirCierre">Cerrar clase</button>' : ''}`}</div>`}
+      <button data-a="pedirPausa">Pausar clase</button><button data-a="sonido" aria-pressed="${sonido}">Sonido: ${sonido ? 'sí' : 'no'}</button>${sig ? '<button data-a="pedirCierre">Cerrar clase</button>' : ''}`}</div>`}
     <div class="pestanas" role="tablist">${Object.keys(PESTANAS).map(p => `<button role="tab" aria-selected="${p === pestana}" data-a="pestana" data-v="${p}">${ROTULO[p]}${p === 'apelaciones' && n.pend ? ` (${n.pend})` : ''}</button>`).join('')}</div>
     <div>${PESTANAS[pestana](v)}</div>`);
   fijarReloj(v.cerrada ? null : v.restante);
@@ -114,7 +116,7 @@ const borrar = (tipo, id) => confirmar?.borrar === id ? `<button class="peligro"
 const PAGINAS = {
   clases: () => {
     const abiertas = datos.sesiones.filter(s => !s.cerrada), viejas = datos.sesiones.filter(s => s.cerrada);
-    return `<h1>Clases</h1>${abiertas.map(s => `<section class="hoja fila"><div><h2>${esc(s.titulo)}</h2><p>${esc(s.curso)} · abierta</p></div><button class="principal" data-a="ir" data-n="vivo" data-id="${s.id}">Abrir panel</button></section>`).join('')}
+    return `<h1>Clases</h1>${abiertas.map(s => `<section class="hoja fila"><div><h2>${esc(s.titulo)}</h2><p>${esc(s.curso)} · ${s.pausada ? 'en pausa' : 'abierta'} en ${NOMBRE_FASE[s.fase]}</p></div><button class="principal" data-a="ir" data-n="vivo" data-id="${s.id}">Abrir panel</button></section>`).join('')}
     <form class="hoja" data-f="sesion"><h2>Iniciar una clase</h2>
       <div class="campos"><label>Curso<select name="cursoId" id="fc" required>${datos.cursos.map(c => `<option value="${c.id}">${esc(c.nombre)}</option>`).join('')}</select></label>
       <label>Actividad<select name="actividadId" id="fa" required>${datos.actividades.map(a => `<option value="${a.id}">${esc(a.titulo)}</option>`).join('')}</select></label></div>
@@ -178,6 +180,7 @@ const ACCIONES = {
   pedirFase: d => { confirmar = { fase: d.f }; dibujar(); }, pedirCierre: () => { confirmar = { cerrar: true }; dibujar(); },
   pedirBorrar: d => { confirmar = { borrar: d.id }; dibujar(); }, cancelar: () => { confirmar = null; dibujar(); },
   fase: d => { confirmar = null; return enSesion('fase', { fase: d.f }); }, cerrar: () => { confirmar = null; return enSesion('cerrar'); },
+  pedirPausa: () => { confirmar = { pausar: true }; dibujar(); }, pausar: () => { confirmar = null; return enSesion('pausar'); }, reanudar: d => enSesion('reanudar', { fase: d.f }),
   tiempo: d => enSesion('tiempo', { segundos: Number(d.s) }), alumno: d => enSesion('alumno', { alumno: d.id, accion: d.v }),
   apelacion: d => enSesion('apelacion', { apelacion: d.id, aceptar: !!d.v }),
   sonido: () => { sonido = !sonido; localStorage.setItem('sonido', sonido ? 'si' : 'no'); pitar(); dibujar(); },

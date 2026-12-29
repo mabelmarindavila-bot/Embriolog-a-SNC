@@ -112,6 +112,7 @@ function bandaPortavoz() {
 
 const PANTALLAS = {
   sin_clase: () => `<section class="hoja centro"><h1>Todavía no hay clase abierta</h1><p>Deja esta página abierta. Empezará sola cuando tu docente inicie la actividad.</p><button data-a="salir">Usar otro código</button></section>`,
+  pausa: v => `<section class="hoja centro"><h1>La clase está en pausa</h1><p><strong>${esc(v.titulo)}</strong></p><p>Todo lo que respondieron está guardado. Ya puedes cerrar esta página.</p><p>Para la próxima sesión, trae tu código personal: continuarán donde quedaron cuando tu docente reanude la clase.</p></section>`,
   espera: v => `<section class="hoja"><h1>${esc(v.titulo)}</h1><p>Hola, ${esc(v.yo.nombre)}. Estás en <strong>${esc(v.yo.equipo)}</strong>.</p>
     ${v.indicaciones ? `<p>${parrafos(v.indicaciones)}</p>` : ''}
     ${v.enlace ? `<p><a class="boton" href="${esc(v.enlace)}" target="_blank" rel="noopener">Abrir el material de preparación</a></p>` : ''}

@@ -46,6 +46,10 @@ En **Moodle**, añade un recurso *URL* con la dirección de la plataforma y conf
 | Evaluación de pares | De 1 a 5; no entra en la nota |
 | Resultados | Nota ponderada |
 
+### Repartir una actividad en dos sesiones
+
+Al terminar las apelaciones pulsa **Pausar clase**: los estudiantes dejan de ver las respuestas y todo queda guardado. El otro día abre **Clases → Abrir panel** y pulsa **Reanudar en: Casos**. Los estudiantes entran con el mismo código. No uses **Cerrar clase** hasta terminar del todo. Mientras está en pausa, ese curso no puede iniciar otra actividad.
+
 Quien no asistió aparece con 0 en lo individual y con la nota de su equipo en lo demás: revísalo antes de pasar las notas.
 
 ## Qué hace la vigilancia y qué no
