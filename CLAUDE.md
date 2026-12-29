@@ -9,7 +9,7 @@ Plataforma TBL para la docente dueña del repositorio. No programa: explícale e
 - `neuroembriologia.html` es un recurso previo de la docente; no modificarlo sin que lo pida.
 
 ## Cuidado
-- Cada push reinicia Render. No subir cambios durante una clase; si solo cambia documentación, incluir `[skip render]` en el mensaje del commit.
+- Cada push reinicia Render. Incluir siempre `[skip render]` en el mensaje del commit; la docente publica cuando no hay clase con **Manual Deploy → Deploy latest commit**.
 - Nunca conectar dos servicios a la misma base de Neon: se sobrescriben los datos.
 - El servidor debe ser un solo proceso: el estado vive en memoria y se copia a la base.
 - La clave de respuestas no debe llegar al navegador del estudiante antes de la fase de apelaciones.
@@ -21,9 +21,7 @@ Plataforma TBL para la docente dueña del repositorio. No programa: explícale e
 - Moodle se usa como puerta de entrada (recurso URL en ventana nueva).
 
 ## Pendiente
-- Confirmar que el panel dice «Base de datos conectada» y que un curso sobrevive a un reinicio.
-- Decidir si la prueba en equipo debe avisar sin bloquear (recomendado).
-- Confirmar que el servicio antiguo de Render, `tbl-embriologia`, está borrado.
+- **Lista de 49 correcciones en `docs/correcciones.md`, por bloques. Leerla antes de seguir: incluye estado y decisiones.**
 - Decidir si se pasa la plataforma a `main`.
 - Probar en teléfonos reales, sobre todo iPhone, y en Safari y Firefox.
 

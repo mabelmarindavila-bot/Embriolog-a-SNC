@@ -70,3 +70,8 @@ summary{cursor:pointer;color:var(--accent);font-weight:500;margin-bottom:10px}
 #brindis{position:fixed;right:16px;bottom:16px;z-index:30;display:grid;gap:8px;width:min(380px,calc(100vw - 32px))}.brindis{background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:10px}.brindis.alerta{background:#A61F36;color:#fff;font-weight:500}
 @media (max-width:640px){.barra{flex-wrap:wrap;gap:6px 14px;padding:10px 14px}.alumno .barra .fase{display:none}.alumno #reloj{margin-left:auto}main{padding:16px 14px 70px}.hoja{padding:18px}.dist{grid-template-columns:minmax(0,1fr) 20% 24px}.barra nav button{padding:8px 9px}}
 @media print{.vigilada main,.barra,.noimp{display:none!important}}
+/* proyección */
+.proyector{font-size:22px}.proyector .enunciado{font-size:1.5rem}.proyector .revela{padding:14px 18px}.proyector .revela p{display:block}.proyector .revela small{float:right}.proyector #reloj{font-size:2rem}
+.cartel{text-align:center;padding:9vh 0 5vh}.cartel h1{font-size:3rem}.cartel .direccion{font-size:1.8rem;font-weight:600;color:var(--accent);overflow-wrap:anywhere}
+.avance{list-style:none;padding:0;display:grid;gap:12px;margin:0 0 24px}.avance li{display:grid;grid-template-columns:minmax(120px,1fr) 3fr auto;gap:16px;align-items:center}.avance i{height:14px;background:var(--surface);border:1px solid var(--border);border-radius:8px;overflow:hidden}.avance i b{display:block;height:100%;background:var(--accent)}
+.liberar{margin:14px 0 0}

@@ -11,7 +11,7 @@ import { leerPreguntas } from './lib/preguntas.js';
 const RAIZ = path.dirname(fileURLToPath(import.meta.url));
 const TIPOS = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
 const ESTATICOS = {
-  '/': 'public/index.html', '/docente': 'public/docente.html', '/alumno.js': 'public/alumno.js', '/docente.js': 'public/docente.js',
+  '/': 'public/index.html', '/docente': 'public/docente.html', '/proyector': 'public/proyector.html', '/proyector.js': 'public/proyector.js', '/alumno.js': 'public/alumno.js', '/docente.js': 'public/docente.js',
   '/comun.js': 'public/comun.js', '/estilos.css': 'public/estilos.css', '/material/neuroembriologia.html': 'neuroembriologia.html'
 };
 const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https: data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
@@ -48,7 +48,7 @@ export async function crearServidor({ carpeta, baseDatos, clave, demora = 300, s
       lista.forEach(enviarAlumno);
       for (const d of docentes) {
         const s = db.sesiones.find(x => x.id === d.sesionId);
-        emitir(d.res, 'vista', s ? T.vistaDocente(s, enLinea) : null);
+        emitir(d.res, 'vista', s ? d.vista(s, enLinea) : null);
       }
     }, 80);
   }
@@ -175,13 +175,13 @@ export async function crearServidor({ carpeta, baseDatos, clave, demora = 300, s
 
     if (req.method === 'GET') {
       if (ruta === 'datos') return json(res, resumen());
-      if (ruta === 'vivo') {
+      if (ruta === 'vivo' || ruta === 'proyector') {
         abrirSSE(res);
-        const c = { res, sesionId: q.get('id') };
+        const c = { res, sesionId: q.get('id'), vista: ruta === 'vivo' ? T.vistaDocente : T.vistaProyector };
         docentes.add(c); res.on('close', () => docentes.delete(c));
         emitir(res, 'guardado', { error: almacen.error });
         const s = db.sesiones.find(x => x.id === c.sesionId);
-        return emitir(res, 'vista', s ? T.vistaDocente(s, enLinea) : null);
+        return emitir(res, 'vista', s ? c.vista(s, enLinea) : null);
       }
       if (ruta === 'notas.csv') return descargar(res, 'notas.csv', 'text/csv', T.csvNotas(buscar(q.get('id'))));
       if (ruta === 'incidentes.csv') return descargar(res, 'incidentes.csv', 'text/csv', T.csvIncidentes(buscar(q.get('id'))));
@@ -205,7 +205,7 @@ export async function crearServidor({ carpeta, baseDatos, clave, demora = 300, s
       case 'sesion/borrar':
         if (!buscar(d.id).cerrada) throw new T.ErrorTBL('Cierra la clase antes de borrarla.');
         db.sesiones = db.sesiones.filter(s => s.id !== d.id); break;
-      case 'sesion/pausar': case 'sesion/reanudar': case 'sesion/fase': case 'sesion/tiempo': case 'sesion/cerrar': case 'sesion/alumno': case 'sesion/apelacion': {
+      case 'sesion/pausar': case 'sesion/reanudar': case 'sesion/fase': case 'sesion/tiempo': case 'sesion/cerrar': case 'sesion/alumno': case 'sesion/apelacion': case 'sesion/liberar': {
         const s = buscar(d.id);
         if (s.cerrada && ruta !== 'sesion/apelacion') throw new T.ErrorTBL('Esta clase ya está cerrada.');
         if (ruta === 'sesion/pausar') T.pausar(s);
@@ -213,6 +213,7 @@ export async function crearServidor({ carpeta, baseDatos, clave, demora = 300, s
         if (ruta === 'sesion/fase') T.cambiarFase(s, d.fase);
         if (ruta === 'sesion/tiempo') T.sumarTiempo(s, d.segundos);
         if (ruta === 'sesion/alumno') T.accionDocente(s, d.alumno, d.accion);
+        if (ruta === 'sesion/liberar') T.liberar(s, d.pregunta, !!d.mostrar);
         if (ruta === 'sesion/apelacion') T.resolverApelacion(s, d.apelacion, !!d.aceptar);
         if (ruta === 'sesion/cerrar') { T.finVigilancia(s); s.cerrada = true; s.finFase = null; s.pausa = null; }
         avisar(todos(s)); break;

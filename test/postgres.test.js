@@ -17,6 +17,11 @@ test('PostgreSQL conserva cambios, borrados y el orden de las clases', { skip: !
   a = await abrirPostgres(url, vacio);
   assert.deepEqual([a.db.sesiones.length, a.db.cursos.length], [1, 0]);
   a.db.sesiones = []; await a.cerrar();
+  // La copia previa se hace una sola vez y no cambia después.
+  const { default: pg } = await import('pg'); const c = new pg.Client(url); await c.connect();
+  const { rows } = await c.query("SELECT valor FROM tbl_respaldo WHERE clave = 'base'");
+  await c.end();
+  assert.equal(rows.length, 1); assert.match(rows[0].valor, /Ñandú/);
 });
 test('si la base no responde, falla en vez de empezar de cero', async () => {
   await assert.rejects(abrirPostgres('postgresql://u:p@127.0.0.1:1/x', vacio));

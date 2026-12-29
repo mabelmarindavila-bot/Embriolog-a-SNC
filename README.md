@@ -39,8 +39,9 @@ En **Moodle**, añade un recurso *URL* con la dirección de la plataforma y conf
 |---|---|
 | Inicio | Material de preparación y equipo |
 | Prueba individual (iRAT) | Cada quien responde; preguntas barajadas |
-| Prueba en equipo (tRAT) | Mismas preguntas, respuesta inmediata: 4, 2, 1 o 0 puntos según el intento |
-| Apelaciones | Respuestas, explicaciones y argumentos de los equipos |
+| Prueba en equipo (tRAT) | Mismas preguntas, respuesta inmediata: 4, 2, 1 o 0 puntos según el intento. Tras tres fallos se cierra con 0 (antes, si solo queda una opción) |
+| Apelaciones | Respuestas correctas (sin explicación) y argumentos de los equipos |
+| Aclaración | Explicación de cada pregunta |
 | Casos | Todos los equipos resuelven los mismos casos |
 | Discusión | Las decisiones de todos los equipos se muestran a la vez |
 | Evaluación de pares | De 1 a 5; no entra en la nota |
@@ -51,6 +52,10 @@ En **Moodle**, añade un recurso *URL* con la dirección de la plataforma y conf
 Al terminar las apelaciones pulsa **Pausar clase**: los estudiantes dejan de ver las respuestas y todo queda guardado. El otro día abre **Clases → Abrir panel** y pulsa **Reanudar en: Casos**. Los estudiantes entran con el mismo código. No uses **Cerrar clase** hasta terminar del todo. Mientras está en pausa, ese curso no puede iniciar otra actividad.
 
 Quien no asistió aparece con 0 en lo individual y con la nota de su equipo en lo demás: revísalo antes de pasar las notas.
+
+### Proyectar sin mostrar respuestas
+
+Pulsa **Vista para proyectar** y proyecta esa pestaña, no tu panel. No lleva nombres de estudiantes ni respuestas correctas hasta que pulses **Mostrar respuesta**. En los casos, ese botón también la envía a los estudiantes. En tu panel las respuestas están ocultas hasta que pulses **Mostrar respuestas correctas**. El formulario de editar actividades sí las muestra siempre.
 
 ## Qué hace la vigilancia y qué no
 

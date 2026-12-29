@@ -135,11 +135,12 @@ const PANTALLAS = {
         const bien = p.correcta === o.id, mal = p.intentos.includes(o.id) && !bien;
         return `<button data-a="trat" data-p="${p.id}" data-o="${o.id}" class="${bien ? 'bien' : mal ? 'mal' : ''} ${confirmar === o.id ? 'elegida' : ''}" ${!yo || p.correcta || mal ? 'disabled' : ''}><b>${letra(i)}</b><span>${esc(o.texto)}</span>${bien ? '<em>Correcta</em>' : mal ? '<em>No es</em>' : confirmar === o.id ? '<em>Toca otra vez para confirmar</em>' : ''}</button>`;
       }).join('')}</div>
-      <p class="nota">${p.correcta ? `Resuelta: ${p.puntos} de 4 puntos.` : 'Aciertan al primer intento: 4 puntos. Al segundo: 2. Al tercero: 1.'}</p>${pasos(total)}</section>${listas === total ? '' : cierre}`;
+      <p class="nota">${p.correcta ? (p.intentos.includes(p.correcta) ? `Resuelta: ${p.puntos} de 4 puntos.` : 'Se agotaron los intentos: 0 de 4 puntos. La opción correcta es la señalada.') : 'Aciertan al primer intento: 4 puntos. Al segundo: 2. Al tercero: 1.'}</p>${pasos(total)}</section>${listas === total ? '' : cierre}`;
   },
+  aclaracion: v => PANTALLAS.apelaciones(v),
   apelaciones: v => {
-    const yo = v.portavoz?.soyYo;
-    return `<h1>Respuestas y apelaciones</h1><p>Si tu equipo cree que una pregunta es ambigua o que otra respuesta es válida, argumenten con el material. Si se acepta, el equipo recupera los puntos.</p>${bandaPortavoz()}
+    const abierta = v.fase === 'apelaciones', yo = abierta && v.portavoz?.soyYo;
+    return `${abierta ? `<h1>Respuestas y apelaciones</h1><p>Si tu equipo cree que una pregunta es ambigua o que otra respuesta es válida, argumenten con el material. Las explicaciones se muestran al terminar las apelaciones.</p>${bandaPortavoz()}` : '<h1>Aclaración</h1><p>Estas son las explicaciones de cada pregunta. Aprovecha para preguntar lo que no quedó claro.</p>'}
     ${v.preguntas.map((p, i) => `<section class="hoja"><p class="cuenta">Pregunta ${i + 1} · equipo: ${p.puntos} de 4 · tú: ${p.mia === p.correcta ? 'acertaste' : p.mia ? 'fallaste' : 'sin responder'}</p><h2 class="enunciado">${parrafos(p.texto)}</h2>
       <ul class="lista-op">${p.opciones.map((o, j) => `<li class="${o.id === p.correcta ? 'bien' : ''}">${letra(j)}. ${esc(o.texto)}${o.id === p.correcta ? ' <em>Correcta</em>' : ''}${o.id === p.mia ? ' <em>Tu respuesta</em>' : ''}</li>`).join('')}</ul>
       ${p.explicacion ? `<p class="explica">${parrafos(p.explicacion)}</p>` : ''}

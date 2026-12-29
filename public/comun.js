@@ -48,6 +48,6 @@ setInterval(marcar, 500);
 
 export const NOMBRE_FASE = {
   pausa: 'En pausa',
-  espera: 'Inicio', irat: 'Prueba individual', trat: 'Prueba en equipo', apelaciones: 'Apelaciones',
+  espera: 'Inicio', irat: 'Prueba individual', trat: 'Prueba en equipo', apelaciones: 'Apelaciones', aclaracion: 'Aclaración',
   aplicacion: 'Casos', revelar: 'Discusión', pares: 'Evaluación de pares', fin: 'Resultados'
 };

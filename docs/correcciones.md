@@ -1,0 +1,98 @@
+# Correcciones pedidas por la docente
+
+**Forma de trabajo:** un bloque cada vez, en orden. Al terminar cada uno: probarlo, explicar cómo comprobarlo y **esperar su visto bueno**. No alterar actividades, clases ni notas guardadas. Presentación a su jefe: **4 de enero de 2027**; no publicar nada el día anterior.
+
+No debe romperse: reloj, +1 y +5 minutos, pausar y reanudar otro día, ocultar todo en la pausa, confirmar al pausar y cerrar, barajado, vigilancia, portavoz, corrección inmediata y puntaje 4-2-1.
+
+| Bloque | Estado |
+|---|---|
+| 0. Copia de seguridad (`tbl_respaldo` en Neon, automática) | Hecho |
+| 1. Seguridad de las respuestas | Hecho; falta el visto bueno |
+| 2 a 8 | Pendientes |
+
+## Decisiones
+- **Notas sobre 10.** Sin pares: individual 4, equipo 2, casos 4. Con pares: individual 4, equipo 2, casos 3, pares 1. (Sustituye los totales de los puntos 17 y 18.)
+- Las clases creadas antes del bloque 2 conservan sus reglas: las notas se calculan al leerlas, así que hay que marcar cada clase con la versión de sus reglas.
+- **Asistencia:** un código de 4 cifras por día para todo el grupo, generado por la plataforma y otro nuevo al reanudar. El código personal no cambia. Conectado durante una fase = presente en ella.
+- **Salidas:** bloqueo a la tercera en la individual; en equipo, solo aviso.
+- **Apelaciones:** los equipos ven la correcta al empezar, sin explicación. Si la docente acepta, se corrige también la individual, solo a los presentes en esa prueba.
+- **Tres intentos**, o menos si solo queda una opción por descarte (0 puntos).
+- **Casos:** cada etapa vale 10: 8 la respuesta correcta y 2 la justificación, que la docente marca como válida con un botón. La elección individual no puntúa. Etapa sin correcta: la justificación válida da 2; **por confirmar si es 2 de 2 o 2 de 10**.
+- **Pares:** promedio de 1 a 5 convertido en proporción (5 = todo). Si nadie evaluó a alguien, avisar y que decida la docente.
+- Los integrantes siguen automáticamente la pregunta del portavoz.
+- **Fotos:** no se pueden impedir. Nombre muy tenue en el fondo y en una línea pequeña entre enunciado y opciones.
+
+## Bloque 1. Seguridad de las respuestas
+1. El servidor no envía la correcta ni la explicación antes de tiempo.
+2. Tras la individual, sin nota, aciertos ni correctas hasta terminar la de equipo.
+3. En equipo, la correcta se envía al acertar o agotar los intentos.
+4. La explicación se muestra al terminar las apelaciones (fase «Aclaración», adelantada del punto 37).
+5. En el panel, correctas ocultas por defecto, con botón.
+6. Vista para proyectar sin correctas hasta que la docente las libere.
+
+## Bloque 2. Asistencia y notas
+7. Asistencia por fase. Ausente = 0 en esa fase.
+8. El ausente no recibe la nota de equipo ni de casos.
+9. Quien llega tarde usa el tiempo que queda.
+10. Quien llega tras la individual: 0 en ella y nota de equipo desde esa fase.
+11. Código mostrado en el aula; corrección manual registrada.
+12. Tras perder la conexión, vuelve con sus respuestas y el tiempo restante.
+13. En Notas, distinguir «0 por ausencia» de «0 por respuestas incorrectas».
+14. Las salidas no bajan la nota.
+15. Convertir los puntos al peso de cada fase (32 de 32 = todo el peso).
+
+## Bloque 3. Evaluación de pares (opcional)
+16. Opción al iniciar la clase, desactivada por defecto.
+17. Desactivada: la fase no aparece ni cuenta.
+18. Activada: fase con su peso y pestaña «Pares» (quién completó, promedio, comentarios). Sin autoevaluación y anónima entre estudiantes.
+19. Nota máxima = suma de los pesos activos.
+
+## Bloque 4. Prueba en equipo
+20. Solo envía el portavoz; los demás ven la misma pregunta, orden e intentos en vivo.
+21. Portavoz desconectado 20 s: cualquier presente puede tomar el turno. Nunca dos.
+22. La docente puede cambiarlo; proponer uno distinto cada clase.
+23. Recordatorio privado «Tú marcaste: [texto]», sin letra, color, ícono ni nota.
+24. Tras un error: «Vuelvan a discutir. Si aciertan ahora: X puntos».
+25. Tres fallos: 0 y se muestra la correcta (hecho en el bloque 1).
+
+## Bloque 5. Casos por etapas
+26. Texto inicial y etapas ordenadas: información, pregunta, opciones, correcta opcional, explicación opcional y minutos.
+27. La docente abre cada etapa; las cerradas no se envían.
+28. Elección individual y después el portavoz envía letra y justificación obligatoria.
+29. Respuestas de todos a la vez cuando la docente lo indique.
+30. Calificar la justificación.
+31. Etapas de respuesta abierta.
+32. Los casos guardados se conservan como casos de una etapa.
+
+## Bloque 6. Pantalla de la docente
+33. Títulos «Fase de la clase» y «Lo que ves tú».
+34. Cuántos entregaron, por estudiante y por equipo.
+35. Avisar al cambiar de fase o reanudar saltando: entregas que faltan, preguntas sin resolver o nadie conectado.
+36. Separar «Cerrar clase».
+37. Aclaración con las más falladas y comparación individual/equipo (la fase ya existe).
+38. Minutos para apelaciones, aclaración y discusión.
+
+## Bloque 7. Pantalla del estudiante
+39. Marca de agua más tenue y nunca sobre preguntas y opciones, pero que una foto delate de quién era la pantalla.
+40. Confirmar al entregar con las que faltan (ya existía).
+41. «Marcar para revisar» y estados distinguibles sin depender del color.
+42. Avisos a 5 y 1 minuto; a cero se entrega sola; «Sin límite».
+43. Estado siempre visible: «Guardado» o «Sin conexión, reintentando».
+44. Funcionar bien en teléfonos.
+
+## Bloque 8. Formulario de actividades
+45. Vista previa con número de preguntas y errores.
+46. El ejemplo es solo ayuda visual y nunca se guarda.
+47. Formato de ejemplo para casos por etapas.
+48. Borradores y duplicar.
+49. Bloom opcional y aviso si la correcta es la más larga (solo docente).
+
+## Pruebas finales (mostrar el resultado de cada una)
+- Un ausente cuyo equipo saca nota alta.
+- Uno que llega a mitad de la individual y otro cuando ya terminó.
+- Uno que falta solo al caso.
+- Uno que pierde internet, recarga y vuelve a entrar.
+- El portavoz se desconecta y dos intentan tomar el turno a la vez.
+- Pausar y reanudar otro día sin perder respuestas ni tiempo.
+- El tiempo llega a cero con preguntas sin responder.
+- La correcta no llega antes de tiempo: individual, equipo ni etapas cerradas.
