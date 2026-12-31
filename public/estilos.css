@@ -100,3 +100,5 @@ summary{cursor:pointer;color:var(--accent);font-weight:500;margin-bottom:10px}
 .alumno button,.alumno .boton{min-height:44px}.alumno #brindis{top:72px;bottom:auto}#brindis{pointer-events:none}
 .alumno main{padding-bottom:calc(80px + env(safe-area-inset-bottom))}.alumno .barra>div:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis}.alumno p,.alumno span,.alumno li,.alumno h1,.alumno h2{overflow-wrap:anywhere}
 @media (max-width:640px){.alumno #reloj{margin-left:0}.alumno .barra{flex-wrap:nowrap}.alumno .barra>div:first-child{flex:1}.alumno #estado.mal{white-space:normal;text-align:right;max-width:110px;line-height:1.2}}
+/* formulario de actividades */
+.ambar{color:var(--ambar)}#previa{border-top:1px solid var(--border);padding-top:16px;margin:8px 0 18px}.previa{list-style:none;padding:0;margin:0}.previa>li{border-bottom:1px solid var(--border);padding:12px 0}.previa p{margin-bottom:6px}.lista-errores{padding-left:34px}

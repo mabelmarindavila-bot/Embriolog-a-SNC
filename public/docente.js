@@ -88,7 +88,7 @@ function etapas(v) {
     const bien = o => verClave && o.id === p.correcta, antes = v.casos[i - 1], votos = Object.values(p.eligieron).reduce((a, b) => a + b, 0);
     const inicio = (p.titulo || p.intro) && (p.titulo !== antes?.titulo || p.intro !== antes?.intro) ? `<h2>${esc(p.titulo || 'Caso')}</h2>${p.intro ? `<p>${parrafos(p.intro)}</p>` : ''}` : '';
     const califica = p.estado !== 'abierta' || v.cerrada;
-    return `${inicio}<section class="hoja etapa ${p.estado}"><p class="cuenta">${esc(p.rotulo)} · <strong>${ESTADO_ETAPA[p.estado]}</strong> · ${p.minutos ? `${p.minutos} min` : 'sin límite'}${p.opciones.length ? p.correcta ? '' : ' · sin respuesta correcta' : ' · respuesta abierta'}</p>
+    return `${inicio}<section class="hoja etapa ${p.estado}"><p class="cuenta">${esc(p.rotulo)} · <strong>${ESTADO_ETAPA[p.estado]}</strong> · ${p.minutos ? `${p.minutos} min` : 'sin límite'}${p.opciones.length ? p.correcta ? '' : ' · sin respuesta correcta' : ' · respuesta abierta'}${p.bloom ? ` · Bloom: ${p.bloom}` : ''}</p>
       ${p.info ? `<p class="info">${parrafos(p.info)}</p>` : ''}${p.imagen ? `<img class="lamina" src="${esc(p.imagen)}" alt="Imagen de la etapa">` : ''}<h2 class="enunciado">${parrafos(p.texto)}</h2>
       ${p.opciones.map((o, j) => `<div class="dist ${bien(o) ? 'bien' : ''}"><span><b>${letra(j)}</b> ${esc(o.texto)}${bien(o) ? ' <em>Correcta</em>' : ''}</span><i><b style="width:${votos ? p.eligieron[o.id] / votos * 100 : 0}%"></b></i><small>${p.eligieron[o.id]}</small></div>`).join('')}
       ${p.opciones.length && p.estado !== 'sin_abrir' ? `<p class="nota">Las barras muestran la elección individual (${votos}). No puntúa.</p>` : ''}
@@ -144,7 +144,7 @@ const PESTANAS = {
     const lista = datos && porFalladas ? v.masFalladas.map(id => v.preguntas.find(p => p.id === id)) : v.preguntas;
     return `<p>${botonClave().slice(3, -4)}${datos ? ` <button data-a="orden" aria-pressed="${porFalladas}">${porFalladas ? 'Ver en orden normal' : 'Ver primero las más falladas'}</button>` : ''}</p>
     <p class="nota">Las barras de cada opción muestran la prueba individual.${verClave ? ' <strong class="rojo">Las respuestas correctas están a la vista: no proyectes esta pantalla.</strong>' : ''}${datos ? ' «Equipos, al final» cuenta los que acertaron en cualquiera de sus intentos.' : ''}</p>
-    ${lista.map(p => { const bien = o => verClave && o.id === p.correcta; return `<section class="hoja"><p class="cuenta">Pregunta ${num1(p.id)} · ${p.respondieron} ${p.respondieron === 1 ? 'respuesta' : 'respuestas'}</p><h2 class="enunciado">${parrafos(p.texto)}</h2>${p.opciones.map(o => { const n = p.conteo[o.id], w = p.respondieron ? n / p.respondieron * 100 : 0; return `<div class="dist ${bien(o) ? 'bien' : ''}"><span>${esc(o.texto)}${bien(o) ? ' <em>Correcta</em>' : ''}</span><i><b style="width:${w}%"></b></i><small>${n}</small></div>`; }).join('')}${datos ? `<h3>Aciertos</h3>${compara(p.comparacion)}` : ''}${verClave && p.explicacion ? `<p class="explica">${parrafos(p.explicacion)}</p>` : ''}${botonLiberar(p, 'apelaciones')}</section>`; }).join('')}`;
+    ${lista.map(p => { const bien = o => verClave && o.id === p.correcta; return `<section class="hoja"><p class="cuenta">Pregunta ${num1(p.id)}${p.bloom ? ` · Bloom: ${p.bloom}` : ''} · ${p.respondieron} ${p.respondieron === 1 ? 'respuesta' : 'respuestas'}</p><h2 class="enunciado">${parrafos(p.texto)}</h2>${p.opciones.map(o => { const n = p.conteo[o.id], w = p.respondieron ? n / p.respondieron * 100 : 0; return `<div class="dist ${bien(o) ? 'bien' : ''}"><span>${esc(o.texto)}${bien(o) ? ' <em>Correcta</em>' : ''}</span><i><b style="width:${w}%"></b></i><small>${n}</small></div>`; }).join('')}${datos ? `<h3>Aciertos</h3>${compara(p.comparacion)}` : ''}${verClave && p.explicacion ? `<p class="explica">${parrafos(p.explicacion)}</p>` : ''}${botonLiberar(p, 'apelaciones')}</section>`; }).join('')}`;
   },
   apelaciones: v => v.apelaciones.length ? v.apelaciones.map(x => `<section class="hoja"><p class="cuenta">${esc(x.equipo)} · Pregunta ${x.numero} · escrita por ${esc(x.por)}</p><p>${parrafos(x.texto)}</p>${x.estado === 'pendiente' ? '' : `<p><strong>${x.estado === 'aceptada' ? 'Aceptada' : 'Rechazada'}</strong></p>`}<button class="${x.estado === 'pendiente' ? 'principal' : ''}" data-a="apelacion" data-id="${x.id}" data-v="1" ${x.estado === 'aceptada' ? 'disabled' : ''}>Aceptar</button> <button data-a="apelacion" data-id="${x.id}" data-v="" ${x.estado === 'rechazada' ? 'disabled' : ''}>Rechazar</button></section>`).join('') + '<p class="nota">Al aceptar, el equipo y cada integrante reciben la pregunta como correcta.</p>' : '<p class="vacio">Las apelaciones de los equipos aparecerán aquí.</p>',
   casos: v => v.reglas >= 3 ? etapas(v) : v.casos.length ? botonClave() + v.casos.map((p, i) => { const bien = o => verClave && o.id === p.correcta; return `<section class="hoja"><p class="cuenta">Caso ${i + 1}</p><h2 class="enunciado">${parrafos(p.texto)}</h2>${p.opciones.map(o => `<div class="revela ${bien(o) ? 'bien' : ''}"><p>${esc(o.texto)}${bien(o) ? ' <em>Correcta</em>' : ''}</p>${p.equipos.filter(e => e.oid === o.id).map(e => `<p class="voto"><strong>${esc(e.equipo)}</strong>${e.texto ? ': ' + parrafos(e.texto) : ''}</p>`).join('')}</div>`).join('')}${verClave && p.explicacion ? `<p class="explica">${parrafos(p.explicacion)}</p>` : ''}${p.correcta || p.explicacion ? botonLiberar(p, 'revelar') : ''}</section>`; }).join('') : '<p class="vacio">Esta actividad no tiene casos.</p>',
@@ -225,11 +225,15 @@ function abrirVivo(id) {
 }
 
 /* ==================== PÁGINAS ==================== */
+// Solo se muestra como ayuda: nunca está dentro del formulario, así que no puede guardarse por descuido.
 const EJEMPLO = `1. ¿De qué capa germinal procede el sistema nervioso?
 a) Mesodermo
 *b) Ectodermo
 c) Endodermo
-> El ectodermo dorsal forma la placa neural.`;
+> El ectodermo dorsal forma la placa neural.
+Bloom: Recordar
+
+2. Escribe aquí la siguiente pregunta…`;
 const borrar = (tipo, id) => confirmar?.borrar === id ? `<button class="peligro" data-a="borrar" data-t="${tipo}" data-id="${id}">Sí, borrar</button><button data-a="cancelar">Cancelar</button>` : `<button data-a="pedirBorrar" data-id="${id}">Borrar</button>`;
 const contarCasos = a => { const n = new Set(a.casos.map((p, i) => p.caso ?? i + 1)).size, e = a.casos.length; return `${n} ${n === 1 ? 'caso' : 'casos'}${e > n ? ` (${e} etapas)` : ''}`; };
 const EJEMPLO_CASO = `CASO: Escribe aquí el título
@@ -242,35 +246,60 @@ a) Una opción
 *b) La correcta
 c) Otra opción
 > Explicación, si quieres.
+Bloom: Analizar
 
 ETAPA 2 (5 minutos)
 Información: un dato nuevo que cambia el panorama.
 Pregunta: ¿Qué harían ahora y por qué?`;
+/* ---------- Vista previa del formulario de actividades ---------- */
+let sucio = false, turnoPrevia = 0, esperaPrevia = 0;
+const formActividad = () => document.querySelector('form[data-f=actividad]');
+async function previsualizar() {
+  const f = formActividad(), z = $('#previa'); if (!f || !z) return;
+  const turno = ++turnoPrevia, r = await pedir('revisar', { rat: f.rat.value, casos: f.casos.value });
+  if (turno === turnoPrevia && z.isConnected) pintar(z, previa(r));
+}
+const programarPrevia = () => { clearTimeout(esperaPrevia); esperaPrevia = setTimeout(() => previsualizar().catch(() => {}), 500); };
+function previa({ rat, casos }) {
+  const todas = [...rat.preguntas, ...casos.preguntas], errores = [...rat.errores.map(e => 'Prueba · ' + e), ...casos.errores.map(e => 'Casos · ' + e)];
+  if (!todas.length && !errores.length) return '<h2>Vista previa</h2><p class="nota">Aparecerá aquí mientras escribes.</p>';
+  const larga = rat.preguntas.filter(p => p.masLarga).length, niveles = [...new Set(todas.map(p => p.bloom).filter(Boolean))].map(k => `${k}: ${todas.filter(p => p.bloom === k).length}`), sinNivel = todas.filter(p => !p.bloom).length;
+  const una = (p, t) => `<li><p class="cuenta">${t}${p.bloom ? ` · Bloom: ${p.bloom}` : ''}${p.minutos ? ` · ${p.minutos} min` : ''}</p>${p.info ? `<p class="info">${parrafos(p.info)}</p>` : ''}<p><strong>${parrafos(p.texto)}</strong></p>${p.imagen ? `<img class="lamina" src="${esc(p.imagen)}" alt="Imagen de la pregunta">` : ''}
+    ${p.opciones.length ? `<ul class="lista-op">${p.opciones.map((o, i) => `<li class="${o.id === p.correcta ? 'bien' : ''}">${letra(i)}. ${esc(o.texto)}${o.id === p.correcta ? ' <em>✓ Correcta</em>' : ''}</li>`).join('')}</ul>` : '<p class="nota">Respuesta abierta.</p>'}${p.masLarga ? '<p class="ambar">La correcta es la opción más larga: puede dar una pista.</p>' : ''}${p.explicacion ? `<p class="explica">${parrafos(p.explicacion)}</p>` : ''}</li>`;
+  return `<h2>Vista previa</h2><p><strong>${rat.preguntas.length} ${rat.preguntas.length === 1 ? 'pregunta' : 'preguntas'} · ${contarCasos({ casos: casos.preguntas })} · ${errores.length ? `<span class="rojo">${errores.length} ${errores.length === 1 ? 'error' : 'errores'}</span>` : '<span class="verde">sin errores</span>'}</strong></p>
+    ${errores.length ? `<ul class="banda falla lista-errores">${errores.map(e => `<li>${esc(e)}</li>`).join('')}</ul>` : ''}
+    ${larga ? `<p class="ambar">En ${larga} de ${rat.preguntas.length} preguntas la correcta es la opción más larga.</p>` : ''}${niveles.length ? `<p class="nota">Niveles de Bloom. ${niveles.join(' · ')}${sinNivel ? ` · Sin nivel: ${sinNivel}` : ''}</p>` : ''}
+    ${todas.length ? `<details id="previaTodo" open><summary>Ver cómo se leyó cada pregunta</summary><p class="nota">Solo tú ves esto. Los estudiantes no ven la correcta, el nivel de Bloom ni estos avisos.</p><ol class="previa">${rat.preguntas.map((p, i) => una(p, `Pregunta ${i + 1}`)).join('')}${casos.preguntas.map((p, i) => { const antes = casos.preguntas[i - 1]; return `${p.caso !== antes?.caso && (p.titulo || p.intro) ? `<li><h3>${esc(p.titulo || 'Caso ' + p.caso)}</h3><p>${parrafos(p.intro)}</p></li>` : ''}${una(p, `Caso ${p.caso}, etapa ${p.etapa}`)}`; }).join('')}</ol></details>` : ''}`;
+}
+window.addEventListener('beforeunload', e => { if (sucio && formActividad()) e.preventDefault(); });
+
 const PAGINAS = {
   clases: () => {
     const abiertas = datos.sesiones.filter(s => !s.cerrada), viejas = datos.sesiones.filter(s => s.cerrada);
     return `<h1>Clases</h1>${abiertas.map(s => `<section class="hoja fila"><div><h2>${esc(s.titulo)}</h2><p>${esc(s.curso)} · ${s.pausada ? 'en pausa' : 'abierta'} en ${NOMBRE_FASE[s.fase]}</p></div><button class="principal" data-a="ir" data-n="vivo" data-id="${s.id}">Abrir panel</button></section>`).join('')}
     <form class="hoja" data-f="sesion"><h2>Iniciar una clase</h2>
       <div class="campos"><label>Curso<select name="cursoId" id="fc" required>${datos.cursos.map(c => `<option value="${c.id}">${esc(c.nombre)}</option>`).join('')}</select></label>
-      <label>Actividad<select name="actividadId" id="fa" required>${datos.actividades.map(a => `<option value="${a.id}">${esc(a.titulo)}</option>`).join('')}</select></label></div>
+      <label>Actividad<select name="actividadId" id="fa" required>${datos.actividades.filter(a => !a.borrador).map(a => `<option value="${a.id}">${esc(a.titulo)}</option>`).join('')}</select></label></div>
       <fieldset><legend>Minutos por fase (0 = sin límite)</legend><div class="campos"><label>Individual<input type="number" name="minIrat" value="15" min="0" max="240"></label><label>En equipo<input type="number" name="minTrat" value="20" min="0" max="240"></label><label>Cada etapa de casos<input type="number" name="minApp" value="10" min="0" max="240"></label><label>Apelaciones<input type="number" name="minApelaciones" value="10" min="0" max="240"></label><label>Aclaración<input type="number" name="minAclaracion" value="10" min="0" max="240"></label><label>Discusión<input type="number" name="minDiscusion" value="10" min="0" max="240"></label></div></fieldset>
       <fieldset><legend>Peso en la nota</legend><div class="campos"><label>Individual<input type="number" name="pesoIrat" value="4" min="0" max="100" step="any"></label><label>En equipo<input type="number" name="pesoTrat" value="2" min="0" max="100" step="any"></label><label>Casos<input type="number" name="pesoApp" value="4" min="0" max="100" step="any"></label><label id="cajaPares" hidden>Pares<input type="number" name="pesoPares" value="1" min="0" max="100" step="any"></label></div><label class="casilla"><input type="checkbox" name="pares"> Evaluación de pares en la plataforma</label><p class="nota" id="maxima"></p></fieldset>
       <fieldset><legend>Seguridad</legend><label class="casilla"><input type="checkbox" name="vigilarIrat" checked> Vigilar la prueba individual</label><label class="casilla"><input type="checkbox" name="vigilarTrat" checked> Vigilar la prueba en equipo</label><label class="casilla"><input type="checkbox" name="barajar" checked> Barajar preguntas y opciones (desmárcalo si usas «todas las anteriores»)</label></fieldset>
       <button class="principal">Iniciar clase</button><p class="error" role="alert"></p></form>
     ${viejas.length ? `<h2>Clases anteriores</h2>${viejas.map(s => `<section class="hoja fila"><div><strong>${esc(s.titulo)}</strong><p>${esc(s.curso)} · ${fecha(s.creada)} · ${s.alumnos} estudiantes</p></div><div><button data-a="ir" data-n="vivo" data-id="${s.id}">Ver resultados</button> ${borrar('sesion', s.id)}</div></section>`).join('')}` : ''}`;
   },
-  actividades: () => `<div class="cab"><h1>Actividades</h1><button class="principal" data-a="ir" data-n="actividad">Nueva actividad</button></div>${datos.actividades.map(a => `<section class="hoja fila"><div><h2>${esc(a.titulo)}</h2><p>${a.rat.length} preguntas · ${contarCasos(a)}</p></div><div><button data-a="ir" data-n="actividad" data-id="${a.id}">Editar</button> ${borrar('actividad', a.id)}</div></section>`).join('') || '<p class="vacio">Crea tu primera actividad para poder iniciar una clase.</p>'}`,
+  actividades: () => `<div class="cab"><h1>Actividades</h1><button class="principal" data-a="ir" data-n="actividad">Nueva actividad</button></div>${datos.actividades.map(a => `<section class="hoja fila"><div><h2>${esc(a.titulo)}</h2><p>${a.borrador ? '<strong class="ambar">Borrador:</strong> aún no se puede usar en clase' : `${a.rat.length} ${a.rat.length === 1 ? 'pregunta' : 'preguntas'} · ${contarCasos(a)}${a.edicion ? ' · <strong class="ambar">tiene cambios en borrador</strong>' : ''}`}</p></div><div><button data-a="ir" data-n="actividad" data-id="${a.id}">Editar</button> <button data-a="duplicar" data-id="${a.id}">Duplicar</button> ${borrar('actividad', a.id)}</div></section>`).join('') || '<p class="vacio">Crea tu primera actividad para poder iniciar una clase.</p>'}`,
   actividad: ({ id }) => {
-    const a = datos.actividades.find(x => x.id === id) || { titulo: '', enlace: '', indicaciones: '', ratTexto: EJEMPLO, casosTexto: '' };
-    return `<h1>${id ? 'Editar actividad' : 'Nueva actividad'}</h1><form class="hoja" data-f="actividad"><input type="hidden" name="id" value="${id || ''}">
+    const act = datos.actividades.find(x => x.id === id), a = act?.edicion || act || { titulo: '', enlace: '', indicaciones: '', ratTexto: '', casosTexto: '' };
+    return `<h1>${id ? 'Editar actividad' : 'Nueva actividad'}</h1>${act?.edicion && !act.borrador ? `<p class="banda activa"><span><strong>Estás viendo tu borrador.</strong> En clase se sigue usando la última versión guardada hasta que pulses «Guardar actividad».</span><button data-a="descartar" data-id="${id}">Descartar borrador</button></p>` : ''}
+    <form class="hoja" data-f="actividad"><input type="hidden" name="id" value="${id || ''}">
       <label>Título<input type="text" name="titulo" value="${esc(a.titulo)}" maxlength="150" required></label>
       <label>Indicaciones para los estudiantes<textarea name="indicaciones" rows="2">${esc(a.indicaciones)}</textarea></label>
       <label>Enlace al material de preparación (opcional)<input type="text" name="enlace" value="${esc(a.enlace)}" placeholder="https://…"></label>
-      <div class="nota"><p>Puedes pegar las preguntas desde Word. Numera cada pregunta, pon las opciones con a) b) c), marca la correcta con <strong>*</strong> y, si quieres, añade la explicación con <strong>&gt;</strong>. Para una imagen, escribe <strong>imagen: https://…</strong> debajo de la pregunta.</p></div>
+      <details class="nota" ${id ? '' : 'open'}><summary>Cómo escribir las preguntas</summary><p>Puedes pegarlas desde Word. Numera cada pregunta, pon las opciones con a) b) c) y marca la correcta con <strong>*</strong>. Son opcionales la explicación con <strong>&gt;</strong>, <strong>imagen: https://…</strong> y el nivel de <strong>Bloom:</strong> Recordar, Comprender, Aplicar, Analizar, Evaluar o Crear, que solo ves tú. Esto es solo un ejemplo: no se guarda.</p><pre>${esc(EJEMPLO)}</pre></details>
       <label>Preguntas de la prueba (individual y en equipo)<textarea name="rat" class="codigo" rows="16" required>${esc(a.ratTexto)}</textarea></label>
-      <details class="nota"><summary>Cómo escribir un caso por etapas</summary><p>Los minutos, la información, el asterisco y la explicación son opcionales. Una etapa sin opciones es de respuesta abierta. Este texto es solo un ejemplo: no se guarda.</p><pre>${esc(EJEMPLO_CASO)}</pre><p>También puedes escribir preguntas numeradas, como en la prueba: cada una será un caso de una sola etapa.</p></details>
+      <details class="nota"><summary>Cómo escribir un caso por etapas</summary><p>Los minutos, la información, el asterisco, la explicación y el nivel de Bloom son opcionales. Una etapa sin opciones es de respuesta abierta. Esto es solo un ejemplo: no se guarda.</p><pre>${esc(EJEMPLO_CASO)}</pre><p>También puedes escribir preguntas numeradas, como en la prueba: cada una será un caso de una sola etapa.</p></details>
       <label>Casos de aplicación (opcional)<textarea name="casos" class="codigo" rows="10">${esc(a.casosTexto)}</textarea></label>
-      <button class="principal">Guardar actividad</button> <button type="button" data-a="ir" data-n="actividades">Cancelar</button><p class="error" role="alert"></p><p class="nota">Los cambios valen para las próximas clases; las ya iniciadas conservan sus preguntas.</p></form>`;
+      <div id="previa" aria-live="polite"></div>
+      <button class="principal">Guardar actividad</button> <button type="button" data-a="borrador">Guardar como borrador</button> <button type="button" data-a="ir" data-n="actividades">Cancelar</button><p class="error" role="alert"></p><p class="nota">Un borrador puede tener errores y no se usa en clase. Los cambios valen para las próximas clases; las ya iniciadas conservan sus preguntas.</p></form>`;
   },
   cursos: () => `<div class="cab"><h1>Cursos</h1><button class="principal" data-a="ir" data-n="curso">Nuevo curso</button></div>${datos.cursos.map(c => `<section class="hoja fila"><div><h2>${esc(c.nombre)}</h2><p>${c.alumnos.length} estudiantes · ${new Set(c.alumnos.map(a => a.equipo)).size} equipos</p></div><div><button data-a="ir" data-n="codigos" data-id="${c.id}">Ver códigos</button> <button data-a="ir" data-n="curso" data-id="${c.id}">Editar</button> ${borrar('curso', c.id)}</div></section>`).join('') || '<p class="vacio">Crea un curso y pega tu lista de estudiantes.</p>'}
     <section class="hoja"><h2>Copia de seguridad</h2><p>${datos.guardado.error ? `<strong class="rojo">${esc(datos.guardado.error)}</strong> ` : ''}${datos.guardado.tipo === 'nube' ? '<strong>Base de datos conectada:</strong> todo se guarda solo.' : '<strong>Sin base de datos:</strong> los datos están en el disco del servidor. Algunos servicios gratuitos lo borran al reiniciarse.'}</p><p>Guarda cursos, actividades y resultados en un archivo. Contiene datos de tus estudiantes: guárdalo en un lugar privado.</p><a class="boton" href="/api/docente/respaldo">Descargar copia</a> <label class="boton">Restaurar copia<input type="file" id="archivo" accept=".json" hidden></label>${confirmar?.restaurar ? '<p>La copia reemplaza <strong>todo</strong> lo que hay ahora. <button class="peligro" data-a="restaurar">Sí, reemplazar</button> <button data-a="cancelar">Cancelar</button></p>' : ''}</section>`,
@@ -296,9 +325,12 @@ function dibujar() {
   calcularMaxima();
 }
 async function ir(nombre, id) {
+  if (sucio && formActividad() && !window.confirm('Hay cambios sin guardar en esta actividad. ¿Salir y perderlos?')) return;
+  sucio = false;
   if (nombre !== 'vivo') { fuente?.close(); fuente = null; vivo = null; }
   confirmar = null; datos = await pedir('datos');
   pagina = { nombre, id }; app._html = null; dibujar(); scrollTo(0, 0);
+  if (nombre === 'actividad') previsualizar().catch(() => {});
   if (nombre === 'vivo') { pestana = 'vigilancia'; verClave = false; abrirVivo(id); }
 }
 function entrada() {
@@ -331,6 +363,12 @@ const ACCIONES = {
   tiempo: d => enSesion('tiempo', { segundos: Number(d.s) }), alumno: d => enSesion('alumno', { alumno: d.id, accion: d.v }),
   apelacion: d => enSesion('apelacion', { apelacion: d.id, aceptar: !!d.v }),
   sonido: () => { sonido = !sonido; localStorage.setItem('sonido', sonido ? 'si' : 'no'); pitar(); dibujar(); },
+  duplicar: d => pedir('actividad/duplicar', { id: d.id }).then(() => { brindis('Copia creada.'); return ir('actividades'); }),
+  descartar: d => { if (!window.confirm('¿Descartar el borrador y volver a la última versión guardada?')) return; sucio = false; return pedir('actividad/descartar', { id: d.id }).then(() => ir('actividad', d.id)); },
+  borrador: async () => {
+    const f = formActividad(), r = await pedir('actividad', { ...Object.fromEntries(new FormData(f)), borrador: true });
+    f.elements.id.value = pagina.id = r.id; sucio = false; brindis('Borrador guardado. Puedes seguir escribiendo o salir.');
+  },
   borrar: d => pedir(d.t + '/borrar', { id: d.id }).then(() => ir(pagina.nombre)),
   restaurar: () => pedir('restaurar', copia).then(() => { copia = null; brindis('Copia restaurada.'); return ir('cursos'); })
 };
@@ -347,6 +385,7 @@ function calcularMaxima() {
   z.textContent = `Nota en la plataforma: ${dec(total)}.${casos ? '' : ' Esta actividad no tiene casos, así que su peso no cuenta; puedes repartirlo entre las otras dos.'}`;
 }
 document.addEventListener('input', e => {
+  if (e.target.form?.dataset.f === 'actividad') { sucio = true; programarPrevia(); }
   // Al activar o quitar los pares, los casos ceden o recuperan 1 punto; un peso cambiado a mano se respeta.
   if (e.target.name === 'pares') { const c = e.target.form.pesoApp, si = e.target.checked; if (c.value === (si ? '4' : '3')) c.value = si ? '3' : '4'; }
   calcularMaxima();
@@ -358,7 +397,7 @@ document.addEventListener('change', async e => {
 const ENVIOS = {
   entrar: d => api('/api/docente/entrar', d).then(() => ir('clases')),
   sesion: d => pedir('sesion/crear', { cursoId: d.cursoId, actividadId: d.actividadId, config: { ...d, vigilarIrat: !!d.vigilarIrat, vigilarTrat: !!d.vigilarTrat, barajar: !!d.barajar, pares: !!d.pares } }).then(r => ir('vivo', r.id)),
-  actividad: d => pedir('actividad', d).then(() => { brindis('Actividad guardada.'); return ir('actividades'); }),
+  actividad: d => pedir('actividad', d).then(() => { sucio = false; brindis('Actividad guardada.'); return ir('actividades'); }),
   curso: d => pedir('curso', d).then(r => { brindis('Curso guardado.'); return ir('codigos', r.id); })
 };
 document.addEventListener('submit', async e => {

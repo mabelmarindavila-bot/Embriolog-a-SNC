@@ -65,6 +65,10 @@ En **Aclaración**, la pestaña **Preguntas** y la proyección empiezan por las 
 
 Arriba aparece siempre **✓ Guardado**, **… Guardando**, **✎ Texto sin enviar** o **⚠ Sin conexión, reintentando**. Si se corta internet, puede seguir respondiendo: sus respuestas se envían al volver, siempre que quede tiempo. En la prueba individual puede marcar preguntas para revisar. Recibe avisos a los 5 minutos y al minuto; a cero, la prueba se entrega sola. Si das más tiempo, se reabre para quien no la había entregado.
 
+### Preparar actividades
+
+Mientras escribes, la **Vista previa** muestra cuántas preguntas se leyeron, los errores con su número de línea y las preguntas en las que la correcta es la opción más larga. **Guardar como borrador** acepta textos con errores y no se usa en clase; si la actividad ya existía, en clase se sigue usando su última versión guardada. **Duplicar** crea una copia para adaptarla. Si quieres, añade `Bloom: Aplicar` a una pregunta: ese nivel solo lo ves tú.
+
 ### Casos por etapas
 
 Al editar una actividad, abre **Cómo escribir un caso por etapas** para ver el formato. Las preguntas numeradas de siempre siguen valiendo: cada una es un caso de una sola etapa.

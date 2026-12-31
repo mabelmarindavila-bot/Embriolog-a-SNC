@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import * as T from '../lib/tbl.js';
-import { leerPreguntas, leerCasos } from '../lib/preguntas.js';
+import { leerPreguntas, leerCasos, correctaMasLarga } from '../lib/preguntas.js';
 import { evaluarSalida } from '../politica.js';
 import { crearServidor } from '../server.js';
 
@@ -440,6 +440,32 @@ test('individual: a cero se entrega sola y con más tiempo se reabre', () => {
   assert.deepEqual(T.vistaDocente(s, en, 70000).equipos.flatMap(e => e.alumnos).map(a => a.entregado), [true, true, false]); // Carla no vino
   T.sumarTiempo(s, 300, 70000); v = T.vistaAlumno(s, ana, en, 71000); assert.equal(v.entregado, false);
   T.responderIrat(s, ana, q.id, q.correcta, 72000); assert.equal(T.vistaAlumno(s, beto, en, 71000).entregado, true); // quien entregó, entregó
+});
+
+test('Bloom: opcional, validado y nunca llega al estudiante ni a la proyección', () => {
+  const r = leerPreguntas('1. Uno\na) x\n*b) y\n> porque\nbloom: análizar.\n2. Dos\n*a) x\nb) y\nBloom: Memorizar');
+  assert.equal(r.preguntas[0].bloom, 'Analizar'); assert.equal(r.preguntas[0].explicacion, 'porque'); assert.match(r.errores[0], /Línea 9: el nivel de Bloom/);
+  const db = { cursos: [], actividades: [], sesiones: [] }, c = T.guardarCurso(db, { nombre: 'C', lista: 'Ana; E1' }), id = c.alumnos[0].id;
+  const a = T.guardarActividad(db, { titulo: 'A', rat: '1. Uno\na) x\n*b) y\nBloom: Crear', casos: 'ETAPA 1\nPregunta: p\nBloom: Evaluar' });
+  const s = T.crearSesion(db, { cursoId: c.id, actividadId: a.id, config: { vigilarIrat: false, vigilarTrat: false } }, 0); T.confirmarAsistencia(s, id, s.codigo, 0);
+  for (const f of T.fasesDe(s)) { T.cambiarFase(s, f, 0); if (f === 'aplicacion') T.abrirEtapa(s, s.actividad.casos[0].id, 0); assert.ok(!/bloom|Crear|Evaluar|masLarga/i.test(JSON.stringify([T.vistaAlumno(s, id, () => true), T.vistaProyector(s, () => true)])), f); }
+  assert.equal(T.vistaDocente(s, () => true).preguntas[0].bloom, 'Crear'); assert.equal(T.vistaDocente(s, () => true).casos[0].bloom, 'Evaluar');
+});
+test('aviso de la correcta más larga', () => {
+  const [a, b, c] = leerPreguntas('1. U\na) corta\n*b) mucho más larga\n2. D\n*a) igual\nb) igual\n3. T\na) la incorrecta es larga\n*b) no').preguntas;
+  assert.deepEqual([a, b, c].map(correctaMasLarga), [true, false, false]);
+});
+test('borradores: guardan con errores, no se usan en clase ni tocan la versión publicada; duplicar', () => {
+  const { db, c } = montar(), pub = db.actividades[0], antes = structuredClone(pub); db.sesiones = [];
+  const b = T.guardarActividad(db, { borrador: true, titulo: '', rat: 'a medias', casos: '' });
+  assert.equal(b.titulo, 'Sin título'); assert.throws(() => T.crearSesion(db, { cursoId: c.id, actividadId: b.id }), /borrador/);
+  T.guardarActividad(db, { id: pub.id, borrador: true, titulo: 'Nuevo', rat: 'roto', casos: '' });
+  const { edicion, ...resto } = pub; assert.deepEqual(resto, antes); assert.equal(edicion.ratTexto, 'roto');
+  const s = T.crearSesion(db, { cursoId: c.id, actividadId: pub.id }); assert.equal(s.actividad.titulo, 'A');
+  const d = T.duplicarActividad(db, pub.id); assert.notEqual(d.id, pub.id); assert.equal(d.titulo, 'A (copia)'); assert.deepEqual(d.rat, pub.rat); assert.equal(db.actividades.indexOf(d), 1);
+  T.descartarBorrador(db, pub.id); assert.deepEqual(pub, antes); assert.throws(() => T.descartarBorrador(db, b.id), /bórrala/);
+  assert.throws(() => T.guardarActividad(db, { id: b.id, titulo: 'X', rat: 'roto' }), /Línea 1/); assert.equal(b.borrador, true);
+  T.guardarActividad(db, { id: b.id, titulo: 'X', rat: RAT }); assert.ok(!('borrador' in b) && !('edicion' in b)); assert.equal(b.rat.length, 2);
 });
 
 test('editar el curso conserva los códigos y reparte a quien no tiene equipo', () => {

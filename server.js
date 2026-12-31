@@ -6,7 +6,7 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { abrirArchivo, abrirPostgres } from './lib/almacen.js';
 import * as T from './lib/tbl.js';
-import { leerPreguntas, leerCasos } from './lib/preguntas.js';
+import { leerPreguntas, leerCasos, correctaMasLarga } from './lib/preguntas.js';
 
 const RAIZ = path.dirname(fileURLToPath(import.meta.url));
 const TIPOS = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
@@ -217,8 +217,10 @@ export async function crearServidor({ carpeta, baseDatos, clave, demora = 300, s
         if (db.sesiones.some(s => s.cursoId === d.id && !s.cerrada)) throw new T.ErrorTBL('Cierra primero la clase abierta de este curso.');
         db.cursos = db.cursos.filter(c => c.id !== d.id); break;
       case 'actividad': extra.id = T.guardarActividad(db, d).id; break;
+      case 'actividad/duplicar': extra.id = T.duplicarActividad(db, d.id).id; break;
+      case 'actividad/descartar': T.descartarBorrador(db, d.id); break;
       case 'actividad/borrar': db.actividades = db.actividades.filter(a => a.id !== d.id); break;
-      case 'revisar': return json(res, { rat: leerPreguntas(d.rat), casos: leerCasos(d.casos) });
+      case 'revisar': { const con = r => ({ ...r, preguntas: r.preguntas.map(p => ({ ...p, masLarga: correctaMasLarga(p) })) }); return json(res, { rat: con(leerPreguntas(d.rat)), casos: con(leerCasos(d.casos)) }); }
       case 'sesion/crear': { const s = T.crearSesion(db, d); extra.id = s.id; avisar(todos(s)); break; }
       case 'sesion/borrar':
         if (!buscar(d.id).cerrada) throw new T.ErrorTBL('Cierra la clase antes de borrarla.');

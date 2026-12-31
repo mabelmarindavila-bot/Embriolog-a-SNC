@@ -13,8 +13,9 @@ No debe romperse: reloj, +1 y +5 minutos, pausar y reanudar otro día, ocultar t
 | 4. Prueba en equipo | Hecho y aprobado |
 | 5. Casos por etapas | Hecho y aprobado |
 | 6. Pantalla de la docente | Hecho y aprobado |
-| 7. Pantalla del estudiante | Hecho; falta el visto bueno. Falta probar en teléfonos reales |
-| 8 | Pendiente |
+| 7. Pantalla del estudiante | Hecho y aprobado. Falta probar en teléfonos reales |
+| 8. Formulario de actividades | Hecho; falta el visto bueno |
+| Pruebas finales | Pendientes |
 
 ## Decisiones
 - **Notas sobre 10.** Sin pares: individual 4, equipo 2, casos 4. Con pares: individual 4, equipo 2, casos 3, pares 1. (Sustituye los totales de los puntos 17 y 18.)
@@ -32,6 +33,8 @@ No debe romperse: reloj, +1 y +5 minutos, pausar y reanudar otro día, ocultar t
 - **Comparación individual/equipo:** en el panel, desde Apelaciones; en la proyección, solo al mostrar la respuesta, porque los porcentajes delatan la clave.
 - **A cero:** la individual se da por entregada (se calcula, no se guarda: con más tiempo se reabre, salvo para quien pulsó Entregar). En los casos se envía lo que el portavoz tenía escrito si está completo. Las apelaciones a medio escribir no se envían.
 - **Sin conexión:** las respuestas se reintentan en orden y se guardan también en el navegador. Si llegan con el tiempo vencido, no cuentan.
+- **Borradores:** los de una actividad ya publicada se guardan en `edicion`, sin tocar la versión que se usa en clase; los de una nueva llevan `borrador: true` y no se pueden usar para iniciar clase.
+- **Bloom y «la correcta es la más larga»:** solo en el panel; nunca se envían a estudiantes ni a la proyección.
 - **Pares:** promedio de 1 a 5 convertido en proporción (5 = todo). Si nadie evaluó a alguien, avisar y que decida la docente (0 hasta entonces). Ausente en esa fase = 0, como en las demás.
 - Los integrantes siguen automáticamente la pregunta del portavoz.
 - **Fotos:** no se pueden impedir. Nombre muy tenue en el fondo y en una línea pequeña entre enunciado y opciones.
