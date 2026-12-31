@@ -18,8 +18,11 @@ const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inl
 const hash = t => createHash('sha256').update(t).digest('hex');
 const DIA = 86400000;
 
-export async function crearServidor({ carpeta, baseDatos, clave, demora = 300, sinLatidoMs = 25000 }) {
+export async function crearServidor({ carpeta, baseDatos, clave, demora = 300, sinLatidoMs = 25000, relevoMs = T.RELEVO_MS }) {
   const docentes = new Set();  // { res, sesionId }
+  // Última señal de vida de cada estudiante: decide cuándo puede relevarse al portavoz.
+  const senales = new Map(), arranque = Date.now();
+  const disponible = id => Date.now() - (senales.get(id) ?? arranque) < relevoMs;
   const emitir = (res, evento, datos) => res.write(`event: ${evento}\ndata: ${JSON.stringify(datos)}\n\n`);
   const inicial = () => {
     const nuevo = { version: 1, cursos: [], actividades: [], sesiones: [], tokens: { docente: {}, alumnos: {} } };
@@ -36,7 +39,7 @@ export async function crearServidor({ carpeta, baseDatos, clave, demora = 300, s
   /* ---------- Conexiones en vivo ---------- */
   const alumnos = new Map();   // alumnoId → { res, latido }
   const enLinea = id => alumnos.has(id) && Date.now() - alumnos.get(id).latido < sinLatidoMs;
-  const enviarAlumno = id => { const c = alumnos.get(id); if (c) emitir(c.res, 'vista', T.vistaAlumno(T.sesionDeAlumno(db, id), id, enLinea)); };
+  const enviarAlumno = id => { const c = alumnos.get(id); if (c) emitir(c.res, 'vista', T.vistaAlumno(T.sesionDeAlumno(db, id), id, enLinea, Date.now(), disponible)); };
 
   let porEnviar = null; const quienes = new Set();
   // Agrupa los cambios de 80 ms: 60 estudiantes respondiendo a la vez no deben generar 60 envíos por persona.
@@ -66,8 +69,13 @@ export async function crearServidor({ carpeta, baseDatos, clave, demora = 300, s
   }, 15000);
 
   // Quien deja de dar señales de vida durante una prueba también genera un aviso.
-  const caidas = new Map();
+  const caidas = new Map(), relevables = new Set();
   const ronda = setInterval(() => {
+    // Al cumplirse el plazo, su equipo ve aparecer el botón para tomar el turno.
+    for (const s of db.sesiones) if (!s.cerrada && !s.pausa) for (const id of Object.values(s.portavoz)) {
+      if (disponible(id)) relevables.delete(id);
+      else if (!relevables.has(id)) { relevables.add(id); avisar(equipoDe(s, id)); }
+    }
     for (const s of db.sesiones) if (!s.cerrada && T.registrarPresencia(s, enLinea)) { guardar(); avisar(); }
     for (const s of db.sesiones) if (T.vigilada(s)) for (const a of s.alumnos) {
       const v = s.vig[a.id];
@@ -126,14 +134,15 @@ export async function crearServidor({ carpeta, baseDatos, clave, demora = 300, s
       abrirSSE(res);
       if (previo) { emitir(previo.res, 'reemplazado', {}); previo.res.end(); }
       const c = { res, latido: Date.now() };
-      alumnos.set(id, c);
+      alumnos.set(id, c); senales.set(id, Date.now());
       const s = T.sesionDeAlumno(db, id);
       avisar(s ? equipoDe(s, id) : [id]);
-      res.on('close', () => { if (alumnos.get(id) === c) { alumnos.delete(id); const s2 = T.sesionDeAlumno(db, id); avisar(s2 ? equipoDe(s2, id) : []); } });
+      res.on('close', () => { if (alumnos.get(id) === c) { alumnos.delete(id); senales.set(id, Date.now()); const s2 = T.sesionDeAlumno(db, id); avisar(s2 ? equipoDe(s2, id) : []); } });
       return;
     }
     const d = await cuerpo(req);
-    if (ruta === 'latido') { const c = alumnos.get(id); if (c) c.latido = Date.now(); return json(res, { ok: !!c }); }
+    senales.set(id, Date.now()); // cualquier acción demuestra que sigue ahí
+    if (ruta === 'latido') { const c = alumnos.get(id); if (c) { c.latido = Date.now(); } return json(res, { ok: !!c }); }
     if (ruta === 'salir') { delete db.tokens.alumnos[id]; guardar(); ponerGalleta(req, res, 'tbl_alumno', '', 0); return json(res, { ok: true }); }
     const s = T.sesionDeAlumno(db, id);
     if (!s) return json(res, { error: 'No hay ninguna clase abierta.' }, 409);
@@ -145,7 +154,8 @@ export async function crearServidor({ carpeta, baseDatos, clave, demora = 300, s
       case 'intento': T.intento(s, id, d.motivo); soloYo = true; break;
       case 'irat': T.responderIrat(s, id, d.pregunta, d.opcion); soloYo = true; break;
       case 'entregar': T.entregarIrat(s, id); soloYo = true; break;
-      case 'portavoz': T.portavoz(s, id, d.accion, enLinea); break;
+      case 'portavoz': T.portavoz(s, id, d.accion, disponible); break;
+      case 'mirar': T.mirar(s, id, d.pregunta); break;
       case 'trat': T.responderTrat(s, id, d.pregunta, d.opcion); break;
       case 'apelar': T.apelar(s, id, d.pregunta, d.texto); break;
       case 'caso': T.responderCaso(s, id, d.pregunta, d.opcion, d.texto); break;
@@ -209,15 +219,16 @@ export async function crearServidor({ carpeta, baseDatos, clave, demora = 300, s
       case 'sesion/borrar':
         if (!buscar(d.id).cerrada) throw new T.ErrorTBL('Cierra la clase antes de borrarla.');
         db.sesiones = db.sesiones.filter(s => s.id !== d.id); break;
-      case 'sesion/pausar': case 'sesion/reanudar': case 'sesion/fase': case 'sesion/tiempo': case 'sesion/cerrar': case 'sesion/alumno': case 'sesion/apelacion': case 'sesion/liberar': case 'sesion/asistencia': case 'sesion/pares': {
+      case 'sesion/pausar': case 'sesion/reanudar': case 'sesion/fase': case 'sesion/tiempo': case 'sesion/cerrar': case 'sesion/alumno': case 'sesion/apelacion': case 'sesion/liberar': case 'sesion/asistencia': case 'sesion/pares': case 'sesion/portavoz': {
         const s = buscar(d.id);
         if (s.cerrada && !['sesion/apelacion', 'sesion/asistencia', 'sesion/pares'].includes(ruta)) throw new T.ErrorTBL('Esta clase ya está cerrada.');
         if (ruta === 'sesion/pausar') T.pausar(s);
-        if (ruta === 'sesion/reanudar') T.reanudar(s, d.fase);
-        if (ruta === 'sesion/fase') T.cambiarFase(s, d.fase);
+        if (ruta === 'sesion/reanudar') T.reanudar(s, d.fase, Date.now(), enLinea);
+        if (ruta === 'sesion/fase') T.cambiarFase(s, d.fase, Date.now(), enLinea);
         if (ruta === 'sesion/tiempo') T.sumarTiempo(s, d.segundos);
         if (ruta === 'sesion/alumno') T.accionDocente(s, d.alumno, d.accion);
         if (ruta === 'sesion/asistencia') T.corregirAsistencia(s, d.alumno, d.fase, !!d.presente);
+        if (ruta === 'sesion/portavoz') T.nombrarPortavoz(s, d.alumno, enLinea);
         if (ruta === 'sesion/pares') T.decidirPares(s, d.alumno, d.puntos);
         if (ruta === 'sesion/liberar') T.liberar(s, d.pregunta, !!d.mostrar);
         if (ruta === 'sesion/apelacion') T.resolverApelacion(s, d.apelacion, !!d.aceptar);

@@ -265,6 +265,38 @@ test('pares: con peso 1 el total sigue en 10, es anónima y sin autoevaluación'
   assert.match(T.csvNotas(s), /Pares \(de 1\)/);
 });
 
+test('equipo: los demás siguen la pregunta del portavoz y nadie más la mueve', () => {
+  const { s, ids: [ana, beto], en } = montar({ vigilarTrat: false });
+  T.cambiarFase(s, 'trat', 0, en); assert.equal(s.portavoz.E1, ana);
+  const q = s.actividad.rat[1];
+  T.mirar(s, ana, q.id); assert.throws(() => T.mirar(s, beto, s.actividad.rat[0].id), /portavoz/);
+  const [va, vb] = [ana, beto].map(i => T.vistaAlumno(s, i, en));
+  assert.equal(vb.enPantalla, q.id);
+  assert.deepEqual(va.preguntas.map(p => p.opciones), vb.preguntas.map(p => p.opciones));
+});
+test('equipo: «Tú marcaste» es privado y solo lleva el texto', () => {
+  const { s, ids: [ana, beto], en } = montar({ vigilarIrat: false, vigilarTrat: false });
+  T.cambiarFase(s, 'irat', 0); const p = s.actividad.rat[0], z = p.opciones.find(o => o.texto === 'z');
+  T.responderIrat(s, ana, p.id, z.id, 1); T.cambiarFase(s, 'trat', 0, en);
+  assert.equal(T.vistaAlumno(s, ana, en).preguntas[0].marcaste, 'z');
+  assert.equal(T.vistaAlumno(s, beto, en).preguntas[0].marcaste, null);
+  T.responderTrat(s, ana, p.id, z.id, 1);
+  assert.equal(T.vistaAlumno(s, beto, en).preguntas[0].siguiente, 2);
+});
+test('equipo: el portavoz rota entre clases y la docente puede cambiarlo', () => {
+  const { db, c, s, ids: [ana, beto], en } = montar({ vigilarTrat: false });
+  T.cambiarFase(s, 'trat', 0, en); T.responderTrat(s, ana, s.actividad.rat[0].id, s.actividad.rat[0].correcta, 1);
+  s.cerrada = true;
+  const nueva = () => { const x = T.crearSesion(db, { cursoId: c.id, actividadId: db.actividades[0].id, config: { vigilarTrat: false } }, 0); c.alumnos.forEach(a => T.confirmarAsistencia(x, a.id, x.codigo, 0)); return x; };
+  const s2 = nueva(); assert.equal(T.vistaDocente(s2, en).equipos[0].propuesto, 'Beto');
+  T.cambiarFase(s2, 'trat', 0, en); assert.equal(s2.portavoz.E1, beto);
+  T.nombrarPortavoz(s2, ana, en); assert.equal(s2.portavoz.E1, ana);
+  assert.throws(() => T.nombrarPortavoz(s2, beto, () => false), /no está en la clase/);
+  s2.cerrada = true;
+  const s3 = nueva(); T.cambiarFase(s3, 'trat', 0, id => id !== beto); // el propuesto faltó
+  assert.equal(s3.portavoz.E1, ana);
+});
+
 test('editar el curso conserva los códigos y reparte a quien no tiene equipo', () => {
   const { db, c } = montar();
   const antes = c.alumnos[0].codigo;
@@ -300,5 +332,39 @@ test('servidor: permisos, dispositivo único y persistencia', async () => {
     assert.equal((await post('alumno/latido', {}, a2)).estado, 200);
     await srv.apagar(); [srv, url] = await abrir();
     assert.equal((await post('alumno/latido', {}, a2)).estado, 200);
+  } finally { await srv.apagar(); fs.rmSync(carpeta, { recursive: true }); }
+});
+
+test('servidor: portavoz desconectado, dos piden el turno a la vez y solo uno lo recibe', async () => {
+  const carpeta = fs.mkdtempSync(path.join(os.tmpdir(), 'tbl-'));
+  const srv = await crearServidor({ carpeta, clave: 'clave-de-prueba', demora: 0, relevoMs: 600 }); await new Promise(r => srv.listen(0, r));
+  const url = `http://localhost:${srv.address().port}`, esperar = ms => new Promise(r => setTimeout(r, ms));
+  const post = async (r, d, cookie = '') => { const x = await fetch(url + '/api/' + r, { method: 'POST', headers: { 'Content-Type': 'application/json', cookie }, body: JSON.stringify(d) }); return { estado: x.status, d: await x.json(), cookie: x.headers.get('set-cookie')?.split(';')[0] }; };
+  try {
+    const doc = (await post('docente/entrar', { clave: 'clave-de-prueba' })).cookie;
+    const ver = async () => (await fetch(url + '/api/docente/datos', { headers: { cookie: doc } })).json();
+    const cursoId = (await post('docente/curso', { nombre: 'X', lista: 'A;E\nB;E\nC;E' }, doc)).d.id, datos = await ver();
+    const id = (await post('docente/sesion/crear', { cursoId, actividadId: datos.actividades[0].id, config: { vigilarTrat: false } }, doc)).d.id;
+    const vistas = {}, cortes = [];
+    const as = await Promise.all(datos.cursos.find(c => c.id === cursoId).alumnos.map(async (a, i) => {
+      const cookie = (await post('alumno/entrar', { codigo: a.codigo })).cookie, corte = new AbortController(); cortes.push(corte);
+      const r = await fetch(url + '/api/alumno/vivo', { headers: { cookie }, signal: corte.signal });
+      (async () => { let b = ''; for await (const x of r.body) { b += Buffer.from(x); const p = b.split('\n\n'); b = p.pop(); for (const e of p) { const m = e.match(/data: (.*)/); if (m) vistas[i] = JSON.parse(m[1]); } } })().catch(() => {});
+      await post('docente/sesion/asistencia', { id, alumno: a.id, fase: 'codigo' }, doc);
+      return cookie;
+    }));
+    await post('docente/sesion/fase', { id, fase: 'trat' }, doc); await esperar(150);
+    assert.equal(vistas[0].portavoz.soyYo, true);
+    const p = vistas[0].preguntas[0];
+    await post('alumno/trat', { pregunta: p.id, opcion: p.opciones[0].id }, as[0]);
+    cortes[0].abort(); await esperar(150);
+    assert.equal((await post('alumno/portavoz', { accion: 'tomar' }, as[1])).estado, 400); // aún dentro del plazo
+    await esperar(700);
+    const r = await Promise.all([1, 2].map(i => post('alumno/portavoz', { accion: 'tomar' }, as[i])));
+    assert.deepEqual(r.map(x => x.estado).sort(), [200, 400]);
+    await esperar(150);
+    assert.equal([1, 2].filter(i => vistas[i].portavoz.soyYo).length, 1);
+    assert.equal(vistas[1].preguntas[0].intentos.length, 1); // el intento anterior sigue contando
+    cortes.forEach(c => c.abort());
   } finally { await srv.apagar(); fs.rmSync(carpeta, { recursive: true }); }
 });

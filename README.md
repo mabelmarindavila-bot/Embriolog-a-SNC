@@ -51,6 +51,10 @@ En **Moodle**, añade un recurso *URL* con la dirección de la plataforma y conf
 
 Al terminar las apelaciones pulsa **Pausar clase**: los estudiantes dejan de ver las respuestas y todo queda guardado. El otro día abre **Clases → Abrir panel** y pulsa **Reanudar en: Casos**. Los estudiantes entran con el mismo código. No uses **Cerrar clase** hasta terminar del todo. Mientras está en pausa, ese curso no puede iniciar otra actividad.
 
+### Portavoz
+
+En las fases de equipo solo una persona marca las respuestas; las demás ven en vivo la pregunta que tiene abierta. La plataforma propone a alguien distinto en cada clase. Puedes cambiarlo tocando al estudiante en la pestaña **Estudiantes** (**Proponer como portavoz** antes de empezar, **Hacer portavoz** durante la fase). Si se desconecta más de 20 segundos, cualquiera de su equipo puede tomar el turno y continúa donde quedaron.
+
 ### Asistencia y notas
 
 Cada clase tiene un **código de 4 cifras** que aparece en tu panel y en la vista para proyectar. Los estudiantes lo escriben una vez al entrar. Quien lo confirma y está conectado durante una fase queda presente en ella; quien falta tiene 0 en esa parte, aunque su equipo acierte. Si la clase se reanuda otro día, el código cambia.

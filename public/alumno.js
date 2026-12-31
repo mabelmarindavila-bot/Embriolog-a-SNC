@@ -1,7 +1,7 @@
 import { $, esc, parrafos, api, pintar, brindis, fijarReloj, NOMBRE_FASE } from './comun.js';
 
 const app = $('#app'), barra = $('#barra'), cortina = $('#cortina');
-let vista = null, actual = 0, faseVista = '', fuente = null, confirmar = null;
+let vista = null, actual = 0, eraPortavoz = false, faseVista = '', fuente = null, confirmar = null;
 
 /* ==================== VIGILANCIA ====================
    El navegador no permite retener a nadie en la página: lo que hacemos es
@@ -100,14 +100,16 @@ function dibujarCortina() {
 /* ==================== PANTALLAS ==================== */
 const letra = i => String.fromCharCode(65 + i);
 const imagen = p => p.imagen ? `<img class="lamina" src="${esc(p.imagen)}" alt="Imagen de la pregunta">` : '';
-const navegador = (ps, hecha) => `<nav class="numeros" aria-label="Preguntas">${ps.map((p, i) => `<button data-a="ir" data-i="${i}" class="${hecha(p) ? 'hecha' : ''}" ${i === actual ? 'aria-current="true"' : ''} aria-label="Pregunta ${i + 1}${hecha(p) ? ', respondida' : ''}">${i + 1}</button>`).join('')}</nav>`;
+const navegador = (ps, hecha, fijo) => `<nav class="numeros" aria-label="Preguntas">${ps.map((p, i) => `<button data-a="ir" data-i="${i}" class="${hecha(p) ? 'hecha' : ''}" ${i === actual ? 'aria-current="true"' : ''} ${fijo ? 'disabled' : ''} aria-label="Pregunta ${i + 1}${hecha(p) ? ', respondida' : ''}">${i + 1}</button>`).join('')}</nav>`;
 const pasos = n => `<div class="pasos"><button data-a="ir" data-i="${actual - 1}" ${actual ? '' : 'disabled'}>Anterior</button><button data-a="ir" data-i="${actual + 1}" ${actual < n - 1 ? '' : 'disabled'}>Siguiente</button></div>`;
 
 function bandaPortavoz() {
-  const p = vista.portavoz;
-  if (p?.soyYo) return `<div class="banda activa"><span><strong>Eres portavoz.</strong> Responde lo que acuerde tu equipo.</span><button data-a="portavoz" data-v="soltar">Ceder el turno</button></div>`;
-  if (p?.enLinea) return `<div class="banda"><span><strong>${esc(p.nombre)}</strong> responde por el equipo. Aquí ves cada respuesta al momento.</span></div>`;
-  return `<div class="banda"><span>${p ? `<strong>${esc(p.nombre)}</strong> no está disponible.` : 'Tu equipo aún no tiene portavoz.'} Una sola persona marca las respuestas.</span><button class="principal" data-a="portavoz" data-v="tomar">Ser portavoz</button></div>`;
+  const p = vista.portavoz, tomar = '<button class="principal" data-a="portavoz" data-v="tomar">Ser portavoz</button>';
+  if (p?.soyYo) return `<div class="banda activa"><span><strong>Eres portavoz.</strong> Marca lo que acuerde tu equipo: todos ven la pregunta que tienes abierta.</span><button data-a="portavoz" data-v="soltar">Ceder el turno</button></div>`;
+  if (!p) return `<div class="banda"><span>Tu equipo no tiene portavoz. Una sola persona marca las respuestas.</span>${tomar}</div>`;
+  if (p.relevable) return `<div class="banda"><span><strong>${esc(p.nombre)}</strong> no está disponible. Alguien puede continuar donde quedaron.</span>${tomar}</div>`;
+  if (!p.enLinea) return `<div class="banda"><span><strong>${esc(p.nombre)}</strong> perdió la conexión. Si no vuelve en 20 segundos, otra persona podrá tomar el turno.</span></div>`;
+  return `<div class="banda"><span><strong>${esc(p.nombre)}</strong> es portavoz. Tu pantalla sigue la pregunta que tiene abierta.</span></div>`;
 }
 
 const PANTALLAS = {
@@ -127,16 +129,21 @@ const PANTALLAS = {
       <div class="entrega"><span>${n} de ${total} respondidas. Se guardan solas.</span>${confirmar === 'entregar' ? `<span>${n < total ? `Te faltan ${total - n}. ` : ''}Ya no podrás cambiarlas.</span><button data-a="cancelar">Seguir revisando</button><button class="principal" data-a="entregar">Entregar prueba</button>` : '<button data-a="pedirEntrega">Entregar prueba</button>'}</div>`;
   },
   trat: v => {
-    const p = v.preguntas[actual], yo = v.portavoz?.soyYo, listas = v.preguntas.filter(q => q.correcta).length, total = v.preguntas.length;
+    const yo = v.portavoz?.soyYo, sigue = v.portavoz && !yo;
+    // Quien no es portavoz ve siempre la pregunta del portavoz. Al tomar el turno, se empieza por ella.
+    if (sigue || (yo && !eraPortavoz)) actual = Math.max(0, v.preguntas.findIndex(q => q.id === v.enPantalla));
+    eraPortavoz = !!yo;
+    const p = v.preguntas[actual], listas = v.preguntas.filter(q => q.correcta).length, total = v.preguntas.length;
     const cierre = listas === total
       ? `<div class="banda lista" role="status"><span><strong>Prueba en equipo enviada.</strong> ${v.preguntas.reduce((t, q) => t + q.puntos, 0)} de ${total * 4} puntos. Quédense en esta pantalla: su docente abrirá la siguiente fase.</span></div>`
       : `<p class="nota">${listas} de ${total} resueltas. Cada respuesta se envía al confirmarla.</p>`;
-    return `${listas === total ? cierre : ''}${bandaPortavoz()}${navegador(v.preguntas, q => q.correcta)}<section class="hoja"><p class="cuenta">Pregunta ${actual + 1} de ${v.preguntas.length}</p><h1 class="enunciado">${parrafos(p.texto)}</h1>${imagen(p)}
+    return `${listas === total ? cierre : ''}${bandaPortavoz()}${navegador(v.preguntas, q => q.correcta, sigue)}<section class="hoja"><p class="cuenta">Pregunta ${actual + 1} de ${v.preguntas.length}</p><h1 class="enunciado">${parrafos(p.texto)}</h1>${imagen(p)}
+      ${p.marcaste ? `<p class="marcaste">Tú marcaste: ${esc(p.marcaste)}</p>` : ''}
       <div class="opciones">${p.opciones.map((o, i) => {
         const bien = p.correcta === o.id, mal = p.intentos.includes(o.id) && !bien;
         return `<button data-a="trat" data-p="${p.id}" data-o="${o.id}" class="${bien ? 'bien' : mal ? 'mal' : ''} ${confirmar === o.id ? 'elegida' : ''}" ${!yo || p.correcta || mal ? 'disabled' : ''}><b>${letra(i)}</b><span>${esc(o.texto)}</span>${bien ? '<em>Correcta</em>' : mal ? '<em>No es</em>' : confirmar === o.id ? '<em>Toca otra vez para confirmar</em>' : ''}</button>`;
       }).join('')}</div>
-      <p class="nota">${p.correcta ? (p.intentos.includes(p.correcta) ? `Resuelta: ${p.puntos} de 4 puntos.` : 'Se agotaron los intentos: 0 de 4 puntos. La opción correcta es la señalada.') : 'Aciertan al primer intento: 4 puntos. Al segundo: 2. Al tercero: 1.'}</p>${pasos(total)}</section>${listas === total ? '' : cierre}`;
+      <p class="${!p.correcta && p.intentos.length ? 'aviso' : 'nota'}" role="status">${p.correcta ? (p.intentos.includes(p.correcta) ? `Resuelta: ${p.puntos} de 4 puntos.` : 'Se agotaron los intentos: 0 de 4 puntos. La opción correcta es la señalada.') : p.intentos.length ? `Vuelvan a discutir. Si aciertan ahora: ${p.siguiente} ${p.siguiente === 1 ? 'punto' : 'puntos'}.` : `Si aciertan al primer intento: ${p.siguiente} puntos.`}</p>${sigue ? '' : pasos(total)}</section>${listas === total ? '' : cierre}`;
   },
   aclaracion: v => PANTALLAS.apelaciones(v),
   apelaciones: v => {
@@ -170,7 +177,7 @@ const finAntiguo = (v) => { const n = v.notas, f = x => x.toLocaleString('es', {
 
 function dibujar() {
   const v = vista;
-  if (v.fase !== faseVista) { faseVista = v.fase; actual = 0; confirmar = null; scrollTo(0, 0); }
+  if (v.fase !== faseVista) { faseVista = v.fase; actual = 0; eraPortavoz = false; confirmar = null; scrollTo(0, 0); }
   barra.hidden = v.fase === 'sin_clase';
   if (v.yo) {
     pintar(barra, `<div><strong>${esc(v.yo.nombre)}</strong><small>${esc(v.yo.equipo)}</small></div><span class="fase">${esc(NOMBRE_FASE[v.fase])}</span><span id="reloj" hidden></span>`);
@@ -187,7 +194,10 @@ function dibujar() {
 /* ==================== ACCIONES ==================== */
 const mandar = (ruta, datos = {}) => api('/api/alumno/' + ruta, datos).catch(e => { if (e.entrar) pedirCodigo(); else brindis(e.message, 'alerta'); throw e; });
 const ACCIONES = {
-  entrar, ir: d => { actual = Number(d.i); confirmar = null; dibujar(); },
+  entrar, ir: d => {
+    actual = Number(d.i); confirmar = null; dibujar();
+    if (vista.fase === 'trat' && vista.portavoz?.soyYo) return mandar('mirar', { pregunta: vista.preguntas[actual].id });
+  },
   pedirEntrega: () => { confirmar = 'entregar'; dibujar(); }, cancelar: () => { confirmar = null; dibujar(); },
   entregar: () => mandar('entregar').then(() => { confirmar = null; }),
   irat: d => {

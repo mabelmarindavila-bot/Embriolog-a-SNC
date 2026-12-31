@@ -81,3 +81,4 @@ summary{cursor:pointer;color:var(--accent);font-weight:500;margin-bottom:10px}
 .verde{color:var(--verde)}td button.mini{display:block;font-size:.8rem;padding:5px 9px;margin-top:5px}.admitir{margin:0 10px 10px}
 .notas dt small{display:block}td{vertical-align:top}
 .elige{display:flex;gap:4px;margin-top:6px}.elige button{padding:5px 10px;font-size:.85rem}.elige [aria-pressed=true]{background:var(--accent);color:var(--sobre)}td.largo{white-space:normal;min-width:220px}td.largo small{padding-bottom:4px}
+.marcaste{color:var(--muted);font-size:.95rem;margin:0}.aviso{font-weight:600}.al-det button{margin:0 6px 6px 0}
