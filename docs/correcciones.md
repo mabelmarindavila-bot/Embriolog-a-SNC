@@ -2,6 +2,8 @@
 
 **Forma de trabajo:** un bloque cada vez, en orden. Al terminar cada uno: probarlo, explicar cómo comprobarlo y **esperar su visto bueno**. No alterar actividades, clases ni notas guardadas. Presentación a su jefe: **4 de enero de 2027**; no publicar nada el día anterior.
 
+Quiere mostrar todas las secciones, así que se publica la versión completa y no `0b7d9a2`. Comprobado que los datos creados con `84a5729` y `0b7d9a2` se abren con la nueva sin cambiar notas ni respuestas.
+
 No debe romperse: reloj, +1 y +5 minutos, pausar y reanudar otro día, ocultar todo en la pausa, confirmar al pausar y cerrar, barajado, vigilancia, portavoz, corrección inmediata y puntaje 4-2-1.
 
 | Bloque | Estado |
@@ -14,9 +16,9 @@ No debe romperse: reloj, +1 y +5 minutos, pausar y reanudar otro día, ocultar t
 | 5. Casos por etapas | Hecho y aprobado |
 | 6. Pantalla de la docente | Hecho y aprobado |
 | 7. Pantalla del estudiante | Hecho y aprobado. Falta probar en teléfonos reales |
-| 8. Formulario de actividades | Hecho; falta el visto bueno |
-| Sección «Pruebas» (pedida aparte de la lista) | Hecha; falta el visto bueno |
-| Pruebas finales | Pendientes |
+| 8. Formulario de actividades | Hecho y aprobado |
+| Sección «Pruebas» (pedida aparte de la lista) | Hecha y aprobada |
+| Pruebas finales | Las 8 pasan (31 dic 2026, sobre `5bf4119`, con PostgreSQL). Falta: iPhone, Safari y Firefox |
 
 ## Decisiones
 - **Notas sobre 10.** Sin pares: individual 4, equipo 2, casos 4. Con pares: individual 4, equipo 2, casos 3, pares 1. (Sustituye los totales de los puntos 17 y 18.)

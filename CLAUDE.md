@@ -21,7 +21,7 @@ Plataforma TBL para la docente dueña del repositorio. No programa: explícale e
 - Moodle se usa como puerta de entrada (recurso URL en ventana nueva).
 
 ## Pendiente
-- **Lista de 49 correcciones en `docs/correcciones.md`, por bloques. Leerla antes de seguir: incluye estado y decisiones.**
+- Las 49 correcciones y la sección «Pruebas» están hechas y probadas. Estado y decisiones en `docs/correcciones.md`: leerlo antes de cambiar algo.
 - Decidir si se pasa la plataforma a `main`.
 - Probar en teléfonos reales, sobre todo iPhone, y en Safari y Firefox.
 
