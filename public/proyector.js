@@ -1,4 +1,4 @@
-import { $, esc, parrafos, api, pintar, brindis, fijarReloj, NOMBRE_FASE } from './comun.js';
+import { $, esc, parrafos, api, pintar, brindis, fijarReloj, compara, NOMBRE_FASE } from './comun.js';
 
 const app = $('#app'), barra = $('#barra'), id = new URLSearchParams(location.search).get('id') || '';
 let v = null, actual = 0, fase = '', cuantas = 0;
@@ -13,9 +13,10 @@ function pregunta() {
   // En las pruebas cada estudiante tiene otro orden de opciones: aquí las letras confundirían.
   const deCaso = ['aplicacion', 'revelar'].includes(v.fase);
   const p = v.preguntas[actual], n = v.preguntas.length, votos = p.conteo && Object.values(p.conteo).reduce((a, b) => a + b, 0);
-  return `<section class="hoja"><p class="cuenta">${deCaso ? `${esc(p.rotulo)}${p.titulo ? ` · ${esc(p.titulo)}` : ''}` : `Pregunta ${actual + 1} de ${n}`}</p>${p.intro ? `<p>${parrafos(p.intro)}</p>` : ''}${p.info ? `<p class="info">${parrafos(p.info)}</p>` : ''}<h1 class="enunciado">${parrafos(p.texto)}</h1>${p.imagen ? `<img class="lamina" src="${esc(p.imagen)}" alt="Imagen de la pregunta">` : ''}
+  return `<section class="hoja"><p class="cuenta">${deCaso ? `${esc(p.rotulo)}${p.titulo ? ` · ${esc(p.titulo)}` : ''}` : `Pregunta ${p.numero ?? actual + 1}${fase === 'aclaracion' ? ` · ${actual + 1}.ª más fallada de ${n}` : ` de ${n}`}`}</p>${p.intro ? `<p>${parrafos(p.intro)}</p>` : ''}${p.info ? `<p class="info">${parrafos(p.info)}</p>` : ''}<h1 class="enunciado">${parrafos(p.texto)}</h1>${p.imagen ? `<img class="lamina" src="${esc(p.imagen)}" alt="Imagen de la pregunta">` : ''}
     ${p.opciones.map((o, i) => `<div class="revela ${o.id === p.correcta ? 'bien' : ''}"><p>${deCaso ? `<b>${letra(i)}</b> ` : ''}${esc(o.texto)}${o.id === p.correcta ? ' <em>Correcta</em>' : ''}${votos ? `<small>${p.conteo[o.id]} de ${votos} en la individual</small>` : ''}</p>${(p.equipos || []).filter(e => e.oid === o.id).map(e => `<p class="voto"><strong>${esc(e.equipo)}</strong>${e.texto ? ': ' + parrafos(e.texto) : ''}</p>`).join('')}</div>`).join('')}
     ${p.opciones.length ? '' : (p.equipos || []).map(e => `<p class="voto"><strong>${esc(e.equipo)}</strong>: ${parrafos(e.texto)}</p>`).join('')}
+    ${p.comparacion ? compara(p.comparacion) : ''}
     ${p.explicacion ? `<p class="explica">${parrafos(p.explicacion)}</p>` : ''}</section>
     <div class="mandos"><button data-a="ir" data-i="${actual - 1}" ${actual ? '' : 'disabled'}>Anterior</button><button data-a="ir" data-i="${actual + 1}" ${actual < n - 1 ? '' : 'disabled'}>Siguiente</button>${p.puedeLiberar ? `<button data-a="liberar" data-v="${p.correcta || p.explicacion ? '' : '1'}">${p.correcta || p.explicacion ? 'Ocultar respuesta' : 'Mostrar respuesta'}</button>` : ''}</div>`;
 }

@@ -46,6 +46,12 @@ function marcar() {
 }
 setInterval(marcar, 500);
 
+/* Barras de acierto individual y del equipo para una pregunta. */
+export function compara(c) {
+  const fila = (t, n, de) => `<div class="cmp"><span>${t}</span><i><b style="width:${de ? n / de * 100 : 0}%"></b></i><small>${de ? `${Math.round(n / de * 100)}% (${n} de ${de})` : 'sin datos'}</small></div>`;
+  return `<div class="compara">${fila('Individual', c.acertaron, c.respondieron)}${fila('Equipos, primer intento', c.alPrimero, c.equipos)}${fila('Equipos, al final', c.alFinal, c.equipos)}</div>`;
+}
+
 export const NOMBRE_FASE = {
   pausa: 'En pausa', asistencia: 'Asistencia',
   espera: 'Inicio', irat: 'Prueba individual', trat: 'Prueba en equipo', apelaciones: 'Apelaciones', aclaracion: 'Aclaración',

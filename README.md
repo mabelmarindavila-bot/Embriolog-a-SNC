@@ -55,6 +55,12 @@ Al terminar las apelaciones pulsa **Pausar clase**: los estudiantes dejan de ver
 
 En las fases de equipo solo una persona marca las respuestas; las demás ven en vivo la pregunta que tiene abierta. La plataforma propone a alguien distinto en cada clase. Puedes cambiarlo tocando al estudiante en la pestaña **Estudiantes** (**Proponer como portavoz** antes de empezar, **Hacer portavoz** durante la fase). Si se desconecta más de 20 segundos, cualquiera de su equipo puede tomar el turno y continúa donde quedaron.
 
+### Tu panel
+
+**Fase de la clase** es lo que ven los estudiantes; **Lo que ves tú** son tus pestañas, y cambiarlas no les afecta. Debajo de las fases ves cuántos han entregado y quiénes faltan. Al cambiar de fase o reanudar en otra, el panel avisa si faltan entregas, quedan preguntas sin resolver, te saltas una fase o no hay nadie conectado. Son avisos: puedes seguir igual.
+
+En **Aclaración**, la pestaña **Preguntas** y la proyección empiezan por las más falladas y comparan el acierto individual con el de los equipos. En la proyección, la comparación aparece al mostrar la respuesta.
+
 ### Casos por etapas
 
 Al editar una actividad, abre **Cómo escribir un caso por etapas** para ver el formato. Las preguntas numeradas de siempre siguen valiendo: cada una es un caso de una sola etapa.

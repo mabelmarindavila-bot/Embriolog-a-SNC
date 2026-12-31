@@ -407,6 +407,28 @@ test('casos: una clase iniciada antes de las etapas conserva su pantalla y su no
   assert.equal(T.notas(s, s.alumnos[0]).partes.app.valor, 4); T.vistaDocente(s, en); T.vistaProyector(s, en); T.csvNotas(s);
 });
 
+test('aclaración: más falladas primero y comparación individual/equipo, sin delatar la clave', () => {
+  const { s, ids: [ana, beto, carla], en } = montar({ vigilarIrat: false, vigilarTrat: false }), [p, q] = s.actividad.rat;
+  T.cambiarFase(s, 'irat', 0);
+  for (const id of [ana, beto, carla]) T.responderIrat(s, id, p.id, p.correcta, 1);
+  T.responderIrat(s, ana, q.id, q.correcta, 1); T.responderIrat(s, beto, q.id, q.opciones[1].id, 1);
+  T.cambiarFase(s, 'trat', 0, en); const mal = p.opciones.find(o => o.id !== p.correcta).id;
+  T.responderTrat(s, ana, p.id, mal, 1); T.responderTrat(s, ana, p.id, p.correcta, 1); T.responderTrat(s, ana, q.id, q.correcta, 1);
+  T.cambiarFase(s, 'aclaracion', 0);
+  const d = T.vistaDocente(s, en); assert.deepEqual(d.masFalladas, [q.id, p.id]);
+  assert.deepEqual(d.preguntas[0].comparacion, { respondieron: 3, acertaron: 3, equipos: 1, alPrimero: 0, alFinal: 1 });
+  let v = T.vistaProyector(s, en).preguntas; assert.deepEqual([v[0].numero, v[1].numero], [2, 1]); assert.equal(v[0].comparacion, undefined);
+  T.liberar(s, q.id, true); v = T.vistaProyector(s, en).preguntas; assert.equal(v[0].comparacion.acertaron, 1); assert.equal(v[1].comparacion, undefined);
+});
+test('minutos en apelaciones, aclaración y discusión: opcionales y con +1', () => {
+  const { s, ids: [ana], en } = montar({ minApelaciones: 2, vigilarTrat: false }), p = s.actividad.rat[0];
+  T.cambiarFase(s, 'apelaciones', 0, en); assert.equal(s.finFase, 120000);
+  T.apelar(s, ana, p.id, 'a tiempo', 1000); assert.throws(() => T.apelar(s, ana, p.id, 'tarde', 200000), /tiempo/);
+  T.sumarTiempo(s, 60, 200000); T.apelar(s, ana, p.id, 'con prórroga', 201000);
+  T.cambiarFase(s, 'aclaracion', 0); assert.equal(s.finFase, null);
+  delete s.config.minutos.revelar; T.cambiarFase(s, 'revelar', 0); assert.equal(s.finFase, null); // clase anterior
+});
+
 test('editar el curso conserva los códigos y reparte a quien no tiene equipo', () => {
   const { db, c } = montar();
   const antes = c.alumnos[0].codigo;
