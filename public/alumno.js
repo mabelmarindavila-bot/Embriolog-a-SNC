@@ -229,15 +229,15 @@ function casosPorEtapas(v) {
 const PANTALLAS = {
   sin_clase: () => `<section class="hoja centro"><h1>Todavía no hay clase abierta</h1><p>Deja esta página abierta. Empezará sola cuando tu docente inicie la actividad.</p><button data-a="salir">Usar otro código</button></section>`,
   asistencia: v => `<form class="hoja entrada" id="asistencia"><h1>Confirma tu asistencia</h1><p>Hola, ${esc(v.yo.nombre)}. Escribe el código de 4 cifras que se muestra hoy en el aula.</p><label for="codigoDia">Código de hoy</label><input id="codigoDia" class="cifras" type="text" inputmode="numeric" autocomplete="off" maxlength="4" pattern="[0-9]{4}" required data-conservar><button class="principal">Confirmar</button><p class="error" role="alert"></p></form>`,
-  pausa: v => `<section class="hoja centro"><h1>La clase está en pausa</h1><p><strong>${esc(v.titulo)}</strong></p><p>Todo lo que respondieron está guardado. Ya puedes cerrar esta página.</p><p>Para la próxima sesión, trae tu código personal: continuarán donde quedaron cuando tu docente reanude la clase.</p></section>`,
-  espera: v => `<section class="hoja"><h1>${esc(v.titulo)}</h1><p>Hola, ${esc(v.yo.nombre)}. Estás en <strong>${esc(v.yo.equipo)}</strong>.</p>
+  pausa: v => `<section class="hoja centro"><h1>La ${v.tipo === 'prueba' ? 'prueba' : 'clase'} está en pausa</h1><p><strong>${esc(v.titulo)}</strong></p><p>Todo lo que respondieron está guardado. Ya puedes cerrar esta página.</p><p>Para la próxima sesión, trae tu código personal: continuarán donde quedaron cuando tu docente la reanude.</p></section>`,
+  espera: v => v.tipo === 'prueba' ? `<section class="hoja"><h1>${esc(v.titulo)}</h1><p>Hola, ${esc(v.yo.nombre)}. Ya estás en la lista.</p>${v.indicaciones ? `<p>${parrafos(v.indicaciones)}</p>` : ''}<p class="nota">La prueba es individual y empieza cuando lo indique tu docente.</p></section>` : `<section class="hoja"><h1>${esc(v.titulo)}</h1><p>Hola, ${esc(v.yo.nombre)}. Estás en <strong>${esc(v.yo.equipo)}</strong>.</p>
     ${v.indicaciones ? `<p>${parrafos(v.indicaciones)}</p>` : ''}
     ${v.enlace ? `<p><a class="boton" href="${esc(v.enlace)}" target="_blank" rel="noopener">Abrir el material de preparación</a></p>` : ''}
     <h2>Tu equipo</h2><ul class="equipo">${v.companeros.map(c => `<li class="${c.enLinea ? 'on' : ''}">${esc(c.nombre)}<small>${c.enLinea ? 'conectado' : 'sin conectar'}</small></li>`).join('') || '<li>Por ahora solo estás tú.</li>'}</ul>
     <p class="nota">La prueba individual empieza cuando lo indique tu docente.</p></section>`,
   irat: v => {
     const n = Object.keys(v.respuestas).length, total = v.preguntas.length;
-    if (v.entregado) return `<section class="hoja centro"><h1>${v.entregado === 'pendiente' ? 'Entregando…' : v.porTiempo ? 'Se acabó el tiempo' : 'Prueba entregada'}</h1><p>${v.entregado === 'pendiente' ? 'No cierres esta página: se entregará en cuanto haya conexión.' : v.porTiempo ? `Tu prueba se entregó sola con ${n} de ${total} respuestas. Si tu docente da más tiempo, podrás seguir.` : 'Quédate en esta pantalla hasta que empiece la prueba en equipo. Salir sigue generando un aviso.'}</p></section>`;
+    if (v.entregado) return `<section class="hoja centro"><h1>${v.entregado === 'pendiente' ? 'Entregando…' : v.porTiempo ? 'Se acabó el tiempo' : 'Prueba entregada'}</h1><p>${v.entregado === 'pendiente' ? 'No cierres esta página: se entregará en cuanto haya conexión.' : v.porTiempo ? `Tu prueba se entregó sola con ${n} de ${total} respuestas. Si tu docente da más tiempo, podrás seguir.` : v.tipo === 'prueba' ? 'Tus respuestas están guardadas. Ya puedes cerrar esta página. Si la dejas abierta, verás aquí tu nota cuando tu docente la publique.' : 'Quédate en esta pantalla hasta que empiece la prueba en equipo. Salir sigue generando un aviso.'}</p></section>`;
     const p = v.preguntas[actual], cuales = f => v.preguntas.map((q, i) => f(q) ? i + 1 : 0).filter(Boolean), faltan = cuales(q => !v.respuestas[q.id]), marcadas = cuales(q => v.revisar[q.id]);
     return `${navegador(v.preguntas, q => v.respuestas[q.id], false, v.revisar)}<p class="leyenda">✓ respondida · ⚑ para revisar · borde punteado: sin responder</p><section class="hoja"><p class="cuenta">Pregunta ${actual + 1} de ${total}</p><h1 class="enunciado">${parrafos(p.texto)}</h1>${imagen(p)}${firma()}
       <div class="opciones">${p.opciones.map((o, i) => `<button data-a="irat" data-p="${p.id}" data-o="${o.id}" aria-pressed="${v.respuestas[p.id] === o.id}"><b>${letra(i)}</b><span>${esc(o.texto)}</span></button>`).join('')}</div>
@@ -284,7 +284,7 @@ const PANTALLAS = {
     if (!v.notas.partes) return finAntiguo(v);
     const n = v.notas, f = x => x.toLocaleString('es', { maximumFractionDigits: 2 });
     const fila = (t, x) => !x || x.estado === 'pendiente' ? '' : `<dt>${t}<small>${{ ausente: 'No asististe', sin_evaluar: 'Pendiente de tu docente', sin_responder: 'Sin respuestas', presente: x.decidio ? 'Asignado por tu docente' : `${f(x.logrado)} de ${x.total} ${x.unidad}` }[x.estado]}</small></dt><dd>${f(x.valor)} de ${f(x.peso)}</dd>`;
-    return `<section class="hoja"><h1>Tus resultados</h1><p class="grande">${f(n.final)}<small> de ${f(n.maxima)}</small></p><dl class="notas">${fila('Prueba individual', n.partes.irat)}${fila('Prueba en equipo', n.partes.trat)}${fila('Casos', n.partes.app)}${fila('Evaluación de pares', n.partes.pares)}</dl>${n.partes.app?.porCalificar ? '<p class="nota">Tu docente aún está calificando justificaciones: la nota de Casos puede subir.</p>' : ''}</section>`;
+    return `<section class="hoja"><h1>Tus resultados</h1><p class="grande">${f(n.final)}<small> de ${f(n.maxima)}</small></p><dl class="notas">${fila('Prueba individual', n.partes.irat)}${fila('Prueba en equipo', n.partes.trat)}${fila('Casos', n.partes.app)}${fila('Evaluación de pares', n.partes.pares)}</dl>${n.partes.app?.porCalificar ? '<p class="nota">Tu docente aún está calificando justificaciones: la nota de Casos puede subir.</p>' : ''}</section>${v.preguntas ? `<h2>Tus respuestas</h2>${v.preguntas.map((p, i) => `<section class="hoja"><p class="cuenta">Pregunta ${i + 1} · ${p.mia === p.correcta ? '✓ acertaste' : p.mia ? '✗ fallaste' : 'sin responder'}</p><h3 class="enunciado">${parrafos(p.texto)}</h3>${imagen(p)}<ul class="lista-op">${p.opciones.map((o, j) => `<li class="${o.id === p.correcta ? 'bien' : ''}">${letra(j)}. ${esc(o.texto)}${o.id === p.correcta ? ' <em>Correcta</em>' : ''}${o.id === p.mia ? ' <em>Tu respuesta</em>' : ''}</li>`).join('')}</ul>${p.explicacion ? `<p class="explica">${parrafos(p.explicacion)}</p>` : ''}</section>`).join('')}` : ''}`;
   }
 };
 // Clases creadas antes de las notas por peso.
@@ -301,6 +301,8 @@ function dibujar() {
   }
   fijarReloj(v.restante, CON_RELOJ.includes(v.fase) && (v.fase !== 'aplicacion' || !v.etapas || v.etapas.some(e => e.estado === 'abierta')) ? 'Sin límite' : '');
   document.body.classList.toggle('vigilada', activa());
+  // En una prueba normal, al entregar termina la vigilancia y se devuelve la pantalla.
+  if (v.tipo === 'prueba' && v.entregado === true && !activa() && enPantalla()) (document.exitFullscreen || document.webkitExitFullscreen)?.call(document)?.catch?.(() => {});
   const oculta = activa() && (!v.vigilancia.dentro || v.vigilancia.bloqueado);
   pintar(app, oculta ? '' : PANTALLAS[v.fase](v));
   pintarEstado();

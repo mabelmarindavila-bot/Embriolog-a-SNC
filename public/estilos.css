@@ -102,3 +102,6 @@ summary{cursor:pointer;color:var(--accent);font-weight:500;margin-bottom:10px}
 @media (max-width:640px){.alumno #reloj{margin-left:0}.alumno .barra{flex-wrap:nowrap}.alumno .barra>div:first-child{flex:1}.alumno #estado.mal{white-space:normal;text-align:right;max-width:110px;line-height:1.2}}
 /* formulario de actividades */
 .ambar{color:var(--ambar)}#previa{border-top:1px solid var(--border);padding-top:16px;margin:8px 0 18px}.previa{list-style:none;padding:0;margin:0}.previa>li{border-bottom:1px solid var(--border);padding:12px 0}.previa p{margin-bottom:6px}.lista-errores{padding-left:34px}
+/* prueba normal: una sola lista con todo el curso */
+.equipos.una{grid-template-columns:1fr}.equipos.una ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:8px;align-items:start}
+@media (max-width:640px){.barra nav{flex-wrap:wrap}}

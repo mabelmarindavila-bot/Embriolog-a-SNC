@@ -468,6 +468,47 @@ test('borradores: guardan con errores, no se usan en clase ni tocan la versión 
   T.guardarActividad(db, { id: b.id, titulo: 'X', rat: RAT }); assert.ok(!('borrador' in b) && !('edicion' in b)); assert.equal(b.rat.length, 2);
 });
 
+function montarPrueba(config = {}) {
+  const m = montar(), act = T.guardarActividad(m.db, { tipo: 'prueba', titulo: 'P', rat: RAT }); m.db.sesiones = [];
+  const s = T.crearSesion(m.db, { cursoId: m.c.id, actividadId: act.id, tipo: 'prueba', config }, 0);
+  for (const id of m.ids) T.confirmarAsistencia(s, id, s.codigo, 0);
+  return { ...m, s, act };
+}
+test('prueba normal: tres fases, vigilancia, nota sobre el máximo y sin equipos', () => {
+  const { s, ids: [ana, beto, carla], en } = montarPrueba({ notaMaxima: 20, minIrat: 1 }), [p, q] = s.actividad.rat;
+  assert.deepEqual(T.fasesDe(s), ['espera', 'irat', 'fin']); assert.throws(() => T.cambiarFase(s, 'trat'), /no válida/);
+  T.cambiarFase(s, 'irat', 0); T.registrarPresencia(s, id => id !== carla, 1);
+  assert.equal(T.vistaAlumno(s, ana, en, 1).preguntas, undefined); T.ingreso(s, ana, {}, 1);
+  const v = T.vistaAlumno(s, ana, en, 1); assert.deepEqual(v.companeros, []); assert.ok(!/correcta|explicacion|porque sí/.test(JSON.stringify(v)));
+  T.responderIrat(s, ana, p.id, p.correcta, 2);
+  const sale = t => { T.salida(s, ana, 'pestana', 0, t); T.ingreso(s, ana, {}, t + 3000); };
+  sale(1000); sale(5000); sale(9000); assert.equal(T.vigDe(s, ana).bloqueado, true); T.accionDocente(s, ana, 'desbloquear');
+  T.entregarIrat(s, ana, 20000); const n = T.vigDe(s, ana).incidentes.length;
+  T.salida(s, ana, 'pestana', 0, 21000); assert.equal(T.vigDe(s, ana).incidentes.length, n); // quien entregó puede irse
+  assert.equal(T.vistaAlumno(s, ana, en, 22000).vigilancia.activa, false); assert.equal(T.vistaAlumno(s, beto, en, 22000).vigilancia.activa, true);
+  assert.throws(() => T.responderIrat(s, ana, q.id, q.correcta, 22000), /entregaste/);
+  T.cambiarFase(s, 'fin', 30000); const f = T.vistaAlumno(s, ana, en, 30000);
+  assert.equal(f.notas.final, 10); assert.equal(f.notas.maxima, 20); assert.deepEqual(Object.keys(f.notas.partes), ['irat']); assert.equal(f.preguntas, undefined);
+  assert.equal(T.vistaDocente(s, en).equipos.length, 1);
+  const csv = T.csvNotas(s); assert.match(csv, /Ana;10;20;1;2;1;Presente;3/); assert.match(csv, /Carla;0;20;0;2;0;Ausente/); assert.ok(!/equipo/i.test(csv));
+});
+test('prueba normal: las respuestas correctas solo si la docente lo pide, y nunca a quien faltó', () => {
+  const { s, ids: [ana, , carla], en } = montarPrueba({ verRespuestas: true, vigilarIrat: false });
+  T.cambiarFase(s, 'irat', 0); T.registrarPresencia(s, id => id === ana, 1);
+  assert.ok(!/correcta/.test(JSON.stringify(T.vistaAlumno(s, ana, en, 1)))); T.cambiarFase(s, 'fin', 2);
+  assert.ok(T.vistaAlumno(s, ana, en, 3).preguntas.every(p => p.correcta)); assert.equal(T.vistaAlumno(s, carla, en, 3).preguntas, undefined);
+});
+test('prueba normal: convive con una clase TBL en pausa, sin tocarla', () => {
+  const { db, c, s: clase, ids: [ana], en } = montar({ vigilarIrat: false }), pedir = tipo => T.crearSesion(db, { cursoId: c.id, actividadId: db.actividades[0].id, tipo }, 5);
+  T.cambiarFase(clase, 'irat', 1); T.responderIrat(clase, ana, clase.actividad.rat[0].id, clase.actividad.rat[0].correcta, 2);
+  assert.throws(() => pedir('prueba'), /Páusala o ciérrala/); T.pausar(clase, 3); const antes = structuredClone(clase);
+  assert.throws(() => pedir(), /Ciérrala antes/); const s = pedir('prueba');
+  assert.deepEqual(s.actividad.casos, []); assert.equal(T.sesionDeAlumno(db, ana), s); assert.equal(T.otraEnMarcha(db, clase), s);
+  T.guardarCurso(db, { id: c.id, nombre: 'C', lista: 'Ana; E9\nBeto; E1\nCarla; E2' });
+  assert.equal(clase.alumnos[0].equipo, 'E9'); assert.equal(s.alumnos[0].equipo, 'C'); clase.alumnos[0].equipo = 'E1';
+  s.cerrada = true; assert.deepEqual(clase, antes); assert.equal(T.sesionDeAlumno(db, ana), clase); assert.equal(T.vistaAlumno(clase, ana, en).fase, 'pausa');
+});
+
 test('editar el curso conserva los códigos y reparte a quien no tiene equipo', () => {
   const { db, c } = montar();
   const antes = c.alumnos[0].codigo;

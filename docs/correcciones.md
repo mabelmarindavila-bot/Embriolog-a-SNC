@@ -15,6 +15,7 @@ No debe romperse: reloj, +1 y +5 minutos, pausar y reanudar otro día, ocultar t
 | 6. Pantalla de la docente | Hecho y aprobado |
 | 7. Pantalla del estudiante | Hecho y aprobado. Falta probar en teléfonos reales |
 | 8. Formulario de actividades | Hecho; falta el visto bueno |
+| Sección «Pruebas» (pedida aparte de la lista) | Hecha; falta el visto bueno |
 | Pruebas finales | Pendientes |
 
 ## Decisiones
@@ -34,6 +35,7 @@ No debe romperse: reloj, +1 y +5 minutos, pausar y reanudar otro día, ocultar t
 - **A cero:** la individual se da por entregada (se calcula, no se guarda: con más tiempo se reabre, salvo para quien pulsó Entregar). En los casos se envía lo que el portavoz tenía escrito si está completo. Las apelaciones a medio escribir no se envían.
 - **Sin conexión:** las respuestas se reintentan en orden y se guardan también en el navegador. Si llegan con el tiempo vencido, no cuentan.
 - **Borradores:** los de una actividad ya publicada se guardan en `edicion`, sin tocar la versión que se usa en clase; los de una nueva llevan `borrador: true` y no se pueden usar para iniciar clase.
+- **Pruebas normales:** son sesiones con `tipo: 'prueba'` y fases inicio, individual y resultados. Quien entrega deja de estar vigilado; en TBL no, porque sigue la prueba en equipo. Un curso puede tener a la vez una clase en pausa y una prueba, pero solo una en marcha.
 - **Bloom y «la correcta es la más larga»:** solo en el panel; nunca se envían a estudiantes ni a la proyección.
 - **Pares:** promedio de 1 a 5 convertido en proporción (5 = todo). Si nadie evaluó a alguien, avisar y que decida la docente (0 hasta entonces). Ausente en esa fase = 0, como en las demás.
 - Los integrantes siguen automáticamente la pregunta del portavoz.

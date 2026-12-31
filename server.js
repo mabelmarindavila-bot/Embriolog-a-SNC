@@ -56,7 +56,8 @@ export async function crearServidor({ carpeta, baseDatos, clave, demora = 300, s
       }
     }, 80);
   }
-  const equipoDe = (s, id) => { const e = s.alumnos.find(a => a.id === id)?.equipo; return s.alumnos.filter(a => a.equipo === e).map(a => a.id); };
+  const equipoDe = (s, id) => { if (T.esPrueba(s)) return [id]; // en una prueba normal nadie depende de los demás
+    const e = s.alumnos.find(a => a.id === id)?.equipo; return s.alumnos.filter(a => a.equipo === e).map(a => a.id); };
   const todos = s => s.alumnos.map(a => a.id);
 
   function abrirSSE(res) {
@@ -174,7 +175,7 @@ export async function crearServidor({ carpeta, baseDatos, clave, demora = 300, s
   const resumen = () => ({
     guardado: { tipo: almacen.tipo, error: almacen.error },
     cursos: db.cursos, actividades: db.actividades,
-    sesiones: db.sesiones.map(s => ({ id: s.id, titulo: s.actividad.titulo, curso: s.cursoNombre, creada: s.creada, cerrada: s.cerrada, pausada: !!s.pausa, fase: s.fase, alumnos: s.alumnos.length })).reverse()
+    sesiones: db.sesiones.map(s => ({ id: s.id, titulo: s.actividad.titulo, curso: s.cursoNombre, creada: s.creada, cerrada: s.cerrada, tipo: s.tipo, pausada: !!s.pausa, fase: s.fase, alumnos: s.alumnos.length })).reverse()
   });
   async function rutaDocente(req, res, ruta, q) {
     if (ruta === 'entrar') {
@@ -229,6 +230,8 @@ export async function crearServidor({ carpeta, baseDatos, clave, demora = 300, s
         const s = buscar(d.id);
         if (s.cerrada && !['sesion/apelacion', 'sesion/asistencia', 'sesion/pares', 'sesion/justificacion'].includes(ruta)) throw new T.ErrorTBL('Esta clase ya está cerrada.');
         if (ruta === 'sesion/pausar') T.pausar(s);
+        const otra = ruta === 'sesion/reanudar' && T.otraEnMarcha(db, s);
+        if (otra) throw new T.ErrorTBL(`Este curso tiene «${otra.actividad.titulo}» en marcha. Ciérrala o ponla en pausa antes de reanudar.`);
         if (ruta === 'sesion/reanudar') T.reanudar(s, d.fase, Date.now(), enLinea);
         if (ruta === 'sesion/fase') T.cambiarFase(s, d.fase, Date.now(), enLinea);
         if (ruta === 'sesion/tiempo') T.sumarTiempo(s, d.segundos);

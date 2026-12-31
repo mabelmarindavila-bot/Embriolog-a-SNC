@@ -45,9 +45,11 @@ function revisarAlertas() {
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { sinVer = 0; document.title = 'Docente · Clase TBL'; } });
 
 /* ==================== CLASE EN VIVO ==================== */
+const esPrueba = x => x?.tipo === 'prueba';
 function estado(a) {
   if (a.bloqueado) return ['bloqueado', 'Bloqueado'];
   if (a.fuera) return ['fuera', 'Fuera ahora'];
+  if (esPrueba(vivo) && vivo.fase === 'irat' && a.entregado && !a.dentro) return ['ok', 'Entregó'];
   if (!a.enLinea) return ['off', 'Sin conectar'];
   if (!a.confirmado && !vivo.cerrada && vivo.fase !== 'fin') return ['espera', 'Falta el código'];
   if (vivo.vigilada && a.exento) return ['', 'Sin vigilancia'];
@@ -63,13 +65,13 @@ function tarjeta(a) {
     ${a.enLinea && !a.confirmado && !vivo.cerrada && !vivo.pausa && vivo.fase !== 'fin' ? `<button class="admitir" data-a="asistencia" data-id="${a.id}" data-f="codigo" data-v="1">Admitir sin código</button>` : ''}
     ${a.bloqueado ? `<button class="principal" data-a="alumno" data-id="${a.id}" data-v="desbloquear">Desbloquear</button>` : ''}
     ${abierto === a.id ? `<div class="al-det">${a.incidentes.length ? `<ol>${a.incidentes.toReversed().map(i => `<li><time>${hora(i.t)}</time> ${MOTIVO[i.motivo]}${i.veces ? ` (${i.veces} veces)` : ''}${i.segundos != null ? `, ${num(i.segundos)} s` : ''}${i.accion ? ` <em class="${i.accion}">${DECISION[i.accion]}</em>` : ''}</li>`).join('')}</ol>` : '<p>Sin incidentes.</p>'}
-      ${vivo.cerrada ? '' : `${vivo.vigilada && !a.bloqueado && !a.exento ? `<button data-a="alumno" data-id="${a.id}" data-v="bloquear">Bloquear</button>` : ''}<button data-a="alumno" data-id="${a.id}" data-v="${a.exento ? 'vigilar' : 'eximir'}">${a.exento ? 'Volver a vigilar' : 'Quitar vigilancia'}</button>${['espera', 'irat', 'trat', 'apelaciones', 'aplicacion'].includes(vivo.fase) && !a.portavoz ? `<button data-a="portavoz" data-id="${a.id}">${['espera', 'irat'].includes(vivo.fase) || vivo.pausa ? 'Proponer como portavoz' : 'Hacer portavoz'}</button>` : ''}`}</div>` : ''}</li>`;
+      ${vivo.cerrada ? '' : `${vivo.vigilada && !a.bloqueado && !a.exento && !(esPrueba(vivo) && a.entregado) ? `<button data-a="alumno" data-id="${a.id}" data-v="bloquear">Bloquear</button>` : ''}<button data-a="alumno" data-id="${a.id}" data-v="${a.exento ? 'vigilar' : 'eximir'}">${a.exento ? 'Volver a vigilar' : 'Quitar vigilancia'}</button>${!esPrueba(vivo) && ['espera', 'irat', 'trat', 'apelaciones', 'aplicacion'].includes(vivo.fase) && !a.portavoz ? `<button data-a="portavoz" data-id="${a.id}">${['espera', 'irat'].includes(vivo.fase) || vivo.pausa ? 'Proponer como portavoz' : 'Hacer portavoz'}</button>` : ''}`}</div>` : ''}</li>`;
 }
 // Las claves empiezan ocultas cada vez que se abre el panel, por si la pantalla se está proyectando.
 let verClave = false;
 const botonClave = () => `<p><button data-a="clave" aria-pressed="${verClave}">${verClave ? 'Ocultar respuestas correctas' : 'Mostrar respuestas correctas'}</button></p>`;
 function botonLiberar(p, desde) {
-  if (vivo.cerrada || vivo.fases.indexOf(vivo.fase) < vivo.fases.indexOf(desde)) return '';
+  if (esPrueba(vivo) || vivo.cerrada || vivo.fases.indexOf(vivo.fase) < vivo.fases.indexOf(desde)) return '';
   const si = vivo.liberadas[p.id], quien = desde !== 'apelaciones' ? 'a los estudiantes y en la proyección' : 'en la proyección';
   return `<p class="liberar"><button data-a="liberar" data-id="${p.id}" data-v="${si ? '' : '1'}">${si ? 'Volver a ocultar' : 'Mostrar respuesta'} ${quien}</button></p>`;
 }
@@ -106,7 +108,7 @@ const vino = (v, a, f) => a.enLinea || (v.reglas >= 2 ? !!a.asistencia[f]?.prese
 const equiposCon = (v, f) => v.equipos.filter(e => e.alumnos.some(a => vino(v, a, f)));
 function avance(v) {
   const as = alumnosDe(v), barra = (t, n, de, faltan) => `<div class="cmp"><span>${t}</span><i><b style="width:${de ? n / de * 100 : 0}%"></b></i><small>${n} de ${de}</small></div>${faltan.length && n ? `<p class="nota">Faltan: ${nombres(faltan, 8)}.</p>` : ''}`;
-  if (v.fase === 'irat') { const p = as.filter(a => vino(v, a, 'irat')), si = p.filter(a => a.entregado), es = equiposCon(v, 'irat'), completos = es.filter(e => e.alumnos.every(a => a.entregado || !vino(v, a, 'irat'))); return barra('Estudiantes que entregaron', si.length, p.length, p.filter(a => !a.entregado).map(a => a.nombre)) + barra('Equipos completos', completos.length, es.length, []); }
+  if (v.fase === 'irat') { const p = as.filter(a => vino(v, a, 'irat')), si = p.filter(a => a.entregado), es = equiposCon(v, 'irat'), completos = es.filter(e => e.alumnos.every(a => a.entregado || !vino(v, a, 'irat'))); return barra('Estudiantes que entregaron', si.length, p.length, p.filter(a => !a.entregado).map(a => a.nombre)) + (esPrueba(v) ? '' : barra('Equipos completos', completos.length, es.length, [])); }
   if (v.fase === 'trat') { const es = equiposCon(v, 'trat'), no = es.filter(e => e.resueltas < v.total); return barra('Equipos que terminaron', es.length - no.length, es.length, no.map(e => e.nombre)); }
   if (v.fase === 'aplicacion' && v.reglas < 3) { const es = equiposCon(v, 'aplicacion'), no = es.filter(e => e.casos < v.totalCasos); return barra('Equipos que terminaron', es.length - no.length, es.length, no.map(e => e.nombre)); }
   if (etapaViva(v)) { const es = equiposCon(v, 'aplicacion'), no = es.filter(e => !e.envio), p = as.filter(a => vino(v, a, 'aplicacion')); return (etapaViva(v).opciones.length ? barra('Estudiantes que eligieron', p.filter(a => a.eligio).length, p.length, p.filter(a => !a.eligio).map(a => a.nombre)) : '') + barra('Equipos que enviaron', es.length - no.length, es.length, no.map(e => e.nombre)); }
@@ -128,23 +130,24 @@ function avisosAntes(v, destino) {
     if (sin) r.push(`<strong>${sin === 1 ? 'Queda 1 etapa' : `Quedan ${sin} etapas`} sin abrir.</strong> No ${sin === 1 ? 'contará' : 'contarán'} en la nota.`);
   } else if (v.fase === 'aplicacion') { const no = equiposCon(v, 'aplicacion').filter(e => e.casos < v.totalCasos); if (no.length) r.push(`<strong>Casos sin responder:</strong> ${nombres(no.map(e => e.nombre))}.`); }
   if (v.fase === 'pares') { const no = as.filter(a => a.evaluo < a.debeEvaluar && vino(v, a, 'pares')); if (no.length) r.push(`<strong>Faltan por evaluar a su equipo:</strong> ${nombres(no.map(a => a.nombre))}.`); }
+  if (esPrueba(v) && destino === 'fin') r.push(`Cada estudiante verá su nota${v.config.verRespuestas ? ' y las respuestas correctas' : ''}. Si alguien rinde la prueba más tarde, espera a que termine.`);
   const saltadas = v.fases.slice(k + 1, d).filter(f => !v.abiertas?.[f]);
   if (saltadas.length) r.push(`<strong>Te saltas:</strong> ${saltadas.map(f => NOMBRE_FASE[f]).join(', ')}.`);
   return r;
 }
 const listaAvisos = r => r.length ? `<ul class="avisos">${r.map(x => `<li>${x}</li>`).join('')}</ul>` : '';
 // Los porcentajes delatan la clave: se ven cuando los estudiantes ya la conocen o si la docente la muestra.
-const claveConocida = v => v.fases.indexOf(v.fase) >= v.fases.indexOf('apelaciones') && !v.pausa;
+const claveConocida = v => esPrueba(v) ? v.fase === 'fin' && !v.pausa : v.fases.indexOf(v.fase) >= v.fases.indexOf('apelaciones') && !v.pausa;
 let porFalladas = false;
 
 const PESTANAS = {
-  vigilancia: v => `<div class="equipos">${v.equipos.map(e => `<section class="eq"><h2>${esc(e.nombre)}</h2><p class="nota">${[v.fase === 'irat' ? `${e.alumnos.filter(a => a.entregado).length} de ${e.alumnos.length} entregaron` : v.fase === 'pares' ? `${e.alumnos.filter(a => a.evaluo >= a.debeEvaluar).length} de ${e.alumnos.length} completaron` : '', v.fase === 'trat' ? e.resueltas === v.total ? '<strong>terminó</strong>' : `${e.resueltas}/${v.total} resueltas` : '', e.envio != null ? e.envio ? '<strong>envió su respuesta</strong>' : 'aún no envía' : v.fase === 'aplicacion' && v.reglas < 3 ? e.casos === v.totalCasos ? '<strong>terminó</strong>' : `${e.casos}/${v.totalCasos} casos` : '', ['trat', 'aplicacion', 'apelaciones'].includes(v.fase) ? (e.portavoz ? `portavoz: ${esc(e.portavoz)}` : '<span class="rojo">sin portavoz</span>') : e.propuesto && ['espera', 'irat'].includes(v.fase) ? `portavoz propuesto: ${esc(e.propuesto)}` : ''].filter(Boolean).join(' · ')}</p><ul>${e.alumnos.map(tarjeta).join('')}</ul></section>`).join('')}</div>`,
+  vigilancia: v => `<div class="equipos ${esPrueba(v) ? 'una' : ''}">${v.equipos.map(e => `<section class="eq"><h2>${esc(e.nombre)}</h2><p class="nota">${[v.fase === 'irat' ? `${e.alumnos.filter(a => a.entregado).length} de ${e.alumnos.length} entregaron` : v.fase === 'pares' ? `${e.alumnos.filter(a => a.evaluo >= a.debeEvaluar).length} de ${e.alumnos.length} completaron` : '', v.fase === 'trat' ? e.resueltas === v.total ? '<strong>terminó</strong>' : `${e.resueltas}/${v.total} resueltas` : '', e.envio != null ? e.envio ? '<strong>envió su respuesta</strong>' : 'aún no envía' : v.fase === 'aplicacion' && v.reglas < 3 ? e.casos === v.totalCasos ? '<strong>terminó</strong>' : `${e.casos}/${v.totalCasos} casos` : '', ['trat', 'aplicacion', 'apelaciones'].includes(v.fase) ? (e.portavoz ? `portavoz: ${esc(e.portavoz)}` : '<span class="rojo">sin portavoz</span>') : e.propuesto && ['espera', 'irat'].includes(v.fase) ? `portavoz propuesto: ${esc(e.propuesto)}` : ''].filter(Boolean).join(' · ')}</p><ul>${e.alumnos.map(tarjeta).join('')}</ul></section>`).join('')}</div>`,
   preguntas: v => {
     const datos = verClave || claveConocida(v), num1 = id => v.preguntas.findIndex(p => p.id === id) + 1;
     const lista = datos && porFalladas ? v.masFalladas.map(id => v.preguntas.find(p => p.id === id)) : v.preguntas;
     return `<p>${botonClave().slice(3, -4)}${datos ? ` <button data-a="orden" aria-pressed="${porFalladas}">${porFalladas ? 'Ver en orden normal' : 'Ver primero las más falladas'}</button>` : ''}</p>
-    <p class="nota">Las barras de cada opción muestran la prueba individual.${verClave ? ' <strong class="rojo">Las respuestas correctas están a la vista: no proyectes esta pantalla.</strong>' : ''}${datos ? ' «Equipos, al final» cuenta los que acertaron en cualquiera de sus intentos.' : ''}</p>
-    ${lista.map(p => { const bien = o => verClave && o.id === p.correcta; return `<section class="hoja"><p class="cuenta">Pregunta ${num1(p.id)}${p.bloom ? ` · Bloom: ${p.bloom}` : ''} · ${p.respondieron} ${p.respondieron === 1 ? 'respuesta' : 'respuestas'}</p><h2 class="enunciado">${parrafos(p.texto)}</h2>${p.opciones.map(o => { const n = p.conteo[o.id], w = p.respondieron ? n / p.respondieron * 100 : 0; return `<div class="dist ${bien(o) ? 'bien' : ''}"><span>${esc(o.texto)}${bien(o) ? ' <em>Correcta</em>' : ''}</span><i><b style="width:${w}%"></b></i><small>${n}</small></div>`; }).join('')}${datos ? `<h3>Aciertos</h3>${compara(p.comparacion)}` : ''}${verClave && p.explicacion ? `<p class="explica">${parrafos(p.explicacion)}</p>` : ''}${botonLiberar(p, 'apelaciones')}</section>`; }).join('')}`;
+    <p class="nota">Las barras de cada opción muestran la prueba individual.${verClave ? ' <strong class="rojo">Las respuestas correctas están a la vista: no proyectes esta pantalla.</strong>' : ''}${datos && !esPrueba(v) ? ' «Equipos, al final» cuenta los que acertaron en cualquiera de sus intentos.' : ''}</p>
+    ${lista.map(p => { const bien = o => verClave && o.id === p.correcta; return `<section class="hoja"><p class="cuenta">Pregunta ${num1(p.id)}${p.bloom ? ` · Bloom: ${p.bloom}` : ''} · ${p.respondieron} ${p.respondieron === 1 ? 'respuesta' : 'respuestas'}</p><h2 class="enunciado">${parrafos(p.texto)}</h2>${p.opciones.map(o => { const n = p.conteo[o.id], w = p.respondieron ? n / p.respondieron * 100 : 0; return `<div class="dist ${bien(o) ? 'bien' : ''}"><span>${esc(o.texto)}${bien(o) ? ' <em>Correcta</em>' : ''}</span><i><b style="width:${w}%"></b></i><small>${n}</small></div>`; }).join('')}${datos ? esPrueba(v) ? `<p><strong>Acertaron ${p.comparacion.acertaron} de ${p.comparacion.respondieron}.</strong></p>` : `<h3>Aciertos</h3>${compara(p.comparacion)}` : ''}${verClave && p.explicacion ? `<p class="explica">${parrafos(p.explicacion)}</p>` : ''}${botonLiberar(p, 'apelaciones')}</section>`; }).join('')}`;
   },
   apelaciones: v => v.apelaciones.length ? v.apelaciones.map(x => `<section class="hoja"><p class="cuenta">${esc(x.equipo)} · Pregunta ${x.numero} · escrita por ${esc(x.por)}</p><p>${parrafos(x.texto)}</p>${x.estado === 'pendiente' ? '' : `<p><strong>${x.estado === 'aceptada' ? 'Aceptada' : 'Rechazada'}</strong></p>`}<button class="${x.estado === 'pendiente' ? 'principal' : ''}" data-a="apelacion" data-id="${x.id}" data-v="1" ${x.estado === 'aceptada' ? 'disabled' : ''}>Aceptar</button> <button data-a="apelacion" data-id="${x.id}" data-v="" ${x.estado === 'rechazada' ? 'disabled' : ''}>Rechazar</button></section>`).join('') + '<p class="nota">Al aceptar, el equipo y cada integrante reciben la pregunta como correcta.</p>' : '<p class="vacio">Las apelaciones de los equipos aparecerán aquí.</p>',
   casos: v => v.reglas >= 3 ? etapas(v) : v.casos.length ? botonClave() + v.casos.map((p, i) => { const bien = o => verClave && o.id === p.correcta; return `<section class="hoja"><p class="cuenta">Caso ${i + 1}</p><h2 class="enunciado">${parrafos(p.texto)}</h2>${p.opciones.map(o => `<div class="revela ${bien(o) ? 'bien' : ''}"><p>${esc(o.texto)}${bien(o) ? ' <em>Correcta</em>' : ''}</p>${p.equipos.filter(e => e.oid === o.id).map(e => `<p class="voto"><strong>${esc(e.equipo)}</strong>${e.texto ? ': ' + parrafos(e.texto) : ''}</p>`).join('')}</div>`).join('')}${verClave && p.explicacion ? `<p class="explica">${parrafos(p.explicacion)}</p>` : ''}${p.correcta || p.explicacion ? botonLiberar(p, 'revelar') : ''}</section>`; }).join('') : '<p class="vacio">Esta actividad no tiene casos.</p>',
@@ -152,7 +155,7 @@ const PESTANAS = {
     if (v.reglas < 2) return '<p class="vacio">Esta clase se creó antes de que existiera la asistencia. Sus notas se calculan como siempre.</p>';
     const fs = v.fases.filter(f => v.abiertas[f] && f !== 'espera' && f !== 'fin');
     if (!fs.length) return '<p class="vacio">La asistencia de cada fase aparecerá aquí cuando la abras.</p>';
-    return `<p class="nota">Presente: escribió el código de hoy y estuvo conectado durante la fase. Ausente en la individual, en equipo o en casos significa 0 en esa parte. Puedes corregirlo a mano, también después de cerrar.</p><p><a class="boton" href="/api/docente/asistencia.csv?id=${v.id}">Descargar asistencia</a></p>
+    return `<p class="nota">Presente: escribió el código de hoy y estuvo conectado durante la fase. ${esPrueba(v) ? 'Ausente significa 0.' : 'Ausente en la individual, en equipo o en casos significa 0 en esa parte.'} Puedes corregirlo a mano, también después de cerrar.</p><p><a class="boton" href="/api/docente/asistencia.csv?id=${v.id}">Descargar asistencia</a></p>
     <div class="tabla"><table><thead><tr><th>Estudiante</th>${fs.map(f => `<th>${NOMBRE_FASE[f]}</th>`).join('')}</tr></thead><tbody>${alumnosDe(v).map(a => `<tr><td>${esc(a.nombre)}<small>${esc(a.equipo)}</small></td>${fs.map(f => { const x = a.asistencia[f], si = !!x?.presente; return `<td><span class="${si ? 'verde' : 'rojo'}">${si ? '✓ Presente' : '✗ Ausente'}</span>${x?.por === 'docente' ? '<small>corregido a mano</small>' : ''}<button class="mini" data-a="asistencia" data-id="${a.id}" data-f="${f}" data-v="${si ? '' : '1'}" aria-label="Marcar ${si ? 'ausente' : 'presente'} a ${esc(a.nombre)} en ${NOMBRE_FASE[f]}">Marcar ${si ? 'ausente' : 'presente'}</button></td>`; }).join('')}</tr>`).join('')}</tbody></table></div>
     ${v.cambiosAsistencia.length ? `<h2>Cambios a mano</h2><ul>${v.cambiosAsistencia.toReversed().map(c => `<li>${fecha(c.t)}, ${hora(c.t)}: ${esc(c.alumno)}, ${c.cambio} (${NOMBRE_FASE[c.fase]})</li>`).join('')}</ul>` : ''}`;
   },
@@ -181,29 +184,30 @@ function celda(x) {
 function tablaNotas(v) {
   const p = v.config.pesos, as = alumnosDe(v), hayCasos = as.some(a => a.notas.partes.app);
   return `<p><a class="boton" href="/api/docente/notas.csv?id=${v.id}">Descargar notas</a> <a class="boton" href="/api/docente/incidentes.csv?id=${v.id}">Descargar registro de salidas</a></p>
-  <div class="tabla"><table><thead><tr><th>Estudiante</th><th>Individual<br>de ${dec(p.irat)}</th><th>En equipo<br>de ${dec(p.trat)}</th>${hayCasos ? `<th>Casos<br>de ${dec(p.app)}</th>` : ''}${v.config.pares ? `<th>Pares<br>de ${dec(p.pares)}</th>` : ''}<th>Nota</th><th>Salidas</th></tr></thead><tbody>${as.map(a => `<tr><td>${esc(a.nombre)}<small>${esc(a.equipo)}</small></td><td>${celda(a.notas.partes.irat)}</td><td>${celda(a.notas.partes.trat)}</td>${hayCasos ? `<td>${celda(a.notas.partes.app)}</td>` : ''}${v.config.pares ? `<td>${celda(a.notas.partes.pares)}</td>` : ''}<td><strong>${dec(a.notas.final)}</strong><small>de ${dec(a.notas.maxima)}</small></td><td>${a.incidentes.filter(i => i.tipo === 'salida').length}</td></tr>`).join('')}</tbody></table></div>
-  <p class="nota">La nota suma solo las fases que ya se hicieron. Las salidas de la pantalla son informativas: no bajan la nota.</p>`;
+  <div class="tabla"><table><thead><tr><th>Estudiante</th><th>${esPrueba(v) ? 'Prueba' : 'Individual'}<br>de ${dec(p.irat)}</th>${esPrueba(v) ? '' : `<th>En equipo<br>de ${dec(p.trat)}</th>`}${hayCasos ? `<th>Casos<br>de ${dec(p.app)}</th>` : ''}${v.config.pares ? `<th>Pares<br>de ${dec(p.pares)}</th>` : ''}<th>Nota</th><th>Salidas</th></tr></thead><tbody>${as.map(a => `<tr><td>${esc(a.nombre)}<small>${esc(a.equipo)}</small></td><td>${celda(a.notas.partes.irat)}</td>${esPrueba(v) ? '' : `<td>${celda(a.notas.partes.trat)}</td>`}${hayCasos ? `<td>${celda(a.notas.partes.app)}</td>` : ''}${v.config.pares ? `<td>${celda(a.notas.partes.pares)}</td>` : ''}<td><strong>${dec(a.notas.final)}</strong><small>de ${dec(a.notas.maxima)}</small></td><td>${a.incidentes.filter(i => i.tipo === 'salida').length}</td></tr>`).join('')}</tbody></table></div>
+  <p class="nota">${esPrueba(v) ? '' : 'La nota suma solo las fases que ya se hicieron. '}Las salidas de la pantalla son informativas: no bajan la nota.</p>`;
 }
 const ROTULO = { asistencia: 'Asistencia', vigilancia: 'Estudiantes', preguntas: 'Preguntas', apelaciones: 'Apelaciones', casos: 'Casos', pares: 'Pares', notas: 'Notas' };
 function dibujarVivo() {
   const v = vivo, k = v.fases.indexOf(v.fase), sig = v.fases[k + 1], todos = alumnosDe(v), dentro = todos.filter(a => a.enLinea).length;
   const n = { fuera: todos.filter(a => a.fuera).length, bloq: todos.filter(a => a.bloqueado).length, pend: v.apelaciones.filter(x => x.estado === 'pendiente').length };
   const dest = confirmar?.fase, salto = v.pausa && confirmar?.reanudar, viva = etapaViva(v), prox = viva ? null : etapaProxima(v), et = confirmar?.etapa && v.casos.find(p => p.id === confirmar.etapa);
-  const botonCierre = '<button class="peligro cierre" data-a="pedirCierre">Cerrar clase</button>';
+  const cosa = esPrueba(v) ? 'prueba' : 'clase', Cosa = esPrueba(v) ? 'Prueba' : 'Clase';
+  const botonCierre = `<button class="peligro cierre" data-a="pedirCierre">Cerrar ${cosa}</button>`;
   pintar(app, `${fallaGuardado ? `<p class="banda falla" role="alert"><strong>${esc(fallaGuardado)}</strong> La clase puede seguir y se reintenta cada pocos segundos. Descarga una copia en Cursos si este aviso no desaparece.</p>` : ''}<div class="cab"><div><h1>${esc(v.titulo)}</h1><p>${esc(v.curso)} · ${dentro} de ${todos.length} conectados${n.fuera ? ` · <strong class="rojo">${n.fuera} fuera</strong>` : ''}${n.bloq ? ` · <strong class="rojo">${n.bloq} en bloqueo</strong>` : ''}</p></div>${v.codigo && !v.cerrada && !v.pausa ? `<p class="codigo-dia"><small>Código de hoy</small><b>${v.codigo}</b></p>` : ''}<span id="reloj" hidden></span></div>
-    ${v.cerrada ? '<p class="banda">Clase cerrada. Aún puedes ver resultados y resolver apelaciones.</p>' : `
-    ${v.pausa ? `<div class="banda activa"><span><strong>Clase en pausa</strong> desde el ${fecha(v.pausa.desde)}, en ${NOMBRE_FASE[v.fase]}. Los estudiantes no ven nada.${v.pausa.restante != null ? ` Quedaban ${Math.ceil(v.pausa.restante / 60000)} min.` : ''}</span></div>` : ''}<h2 class="zona">Fase de la clase <small>lo que ven los estudiantes</small></h2><ol class="ruta">${v.fases.map((f, i) => `<li class="${i < k ? 'pasada' : ''}"><button data-a="pedirFase" data-f="${f}" ${f === v.fase ? 'aria-current="step" disabled' : v.pausa ? 'disabled' : ''}>${NOMBRE_FASE[f]}</button></li>`).join('')}</ol>
+    ${v.cerrada ? `<p class="banda">${Cosa} cerrada. Aún puedes ver resultados${esPrueba(v) ? ' y corregir la asistencia' : ' y resolver apelaciones'}.</p>` : `
+    ${v.pausa ? `<div class="banda activa"><span><strong>${Cosa} en pausa</strong> desde el ${fecha(v.pausa.desde)}, en ${NOMBRE_FASE[v.fase]}. Los estudiantes no ven nada.${v.pausa.restante != null ? ` Quedaban ${Math.ceil(v.pausa.restante / 60000)} min.` : ''}</span></div>` : ''}<h2 class="zona">Fase de la ${cosa} <small>lo que ven los estudiantes</small></h2><ol class="ruta">${v.fases.map((f, i) => `<li class="${i < k ? 'pasada' : ''}"><button data-a="pedirFase" data-f="${f}" ${f === v.fase ? 'aria-current="step" disabled' : v.pausa ? 'disabled' : ''}>${NOMBRE_FASE[f]}</button></li>`).join('')}</ol>
     ${v.pausa ? '' : avance(v)}
-    <div class="mandos">${salto ? `<span>¿Reanudar la clase en <strong>${NOMBRE_FASE[salto]}</strong>?${listaAvisos(avisosAntes(v, salto))}</span><button class="principal" data-a="reanudar" data-f="${salto}">Sí, reanudar</button><button data-a="cancelar">Cancelar</button>`
+    <div class="mandos">${salto ? `<span>¿Reanudar la ${cosa} en <strong>${NOMBRE_FASE[salto]}</strong>?${listaAvisos(avisosAntes(v, salto))}</span><button class="principal" data-a="reanudar" data-f="${salto}">Sí, reanudar</button><button data-a="cancelar">Cancelar</button>`
       : dest ? `<span>¿Pasar a todos a <strong>${NOMBRE_FASE[dest]}</strong>?${listaAvisos(avisosAntes(v, dest))}</span><button class="principal" data-a="fase" data-f="${dest}">Sí, pasar</button><button data-a="cancelar">Cancelar</button>`
       : et ? `<span>${confirmar.mostrar ? `${et.sinEnviar.length ? `Faltan por enviar: <strong>${et.sinEnviar.map(esc).join(', ')}</strong>. ` : ''}¿Mostrar las respuestas de ${esc(et.rotulo)}? Ya nadie podrá cambiarlas.` : viva ? `¿Abrir ${esc(et.rotulo)}? Se cierra ${esc(viva.rotulo)} sin mostrar sus respuestas.` : `¿Abrir ${esc(et.rotulo)}?`}</span><button class="principal" data-a="${confirmar.mostrar ? 'mostrarEtapa' : 'abrirEtapa'}" data-id="${et.id}">Sí, ${confirmar.mostrar ? 'mostrar' : 'abrir'}</button><button data-a="cancelar">Cancelar</button>`
-      : confirmar?.cerrar ? '<span>¿Cerrar la clase definitivamente? No se puede reabrir; si van a seguir otro día, usa Pausar.</span><button class="peligro" data-a="cerrar">Sí, cerrar</button><button data-a="cancelar">Cancelar</button>'
-      : confirmar?.pausar ? '<span>¿Pausar la clase? Todo queda guardado y podrás seguir otro día.</span><button class="principal" data-a="pausar">Sí, pausar</button><button data-a="cancelar">Cancelar</button>'
+      : confirmar?.cerrar ? `<span>¿Cerrar la ${cosa} definitivamente? No se puede reabrir; si van a seguir otro día, usa Pausar.${esPrueba(v) ? ' Al cerrarla, los estudiantes dejan de ver su nota.' : ''}</span><button class="peligro" data-a="cerrar">Sí, cerrar</button><button data-a="cancelar">Cancelar</button>`
+      : confirmar?.pausar ? `<span>¿Pausar la ${cosa}? Todo queda guardado y podrás seguir otro día.</span><button class="principal" data-a="pausar">Sí, pausar</button><button data-a="cancelar">Cancelar</button>`
       : v.pausa ? `<button class="principal" data-a="pedirReanudar" data-f="${v.fase}">Reanudar en: ${NOMBRE_FASE[v.fase]}</button>${sig ? `<button data-a="pedirReanudar" data-f="${sig}">Reanudar en: ${NOMBRE_FASE[sig]}</button>` : ''}${botonCierre}`
       : `${viva ? `<button class="principal" data-a="pedirMostrar" data-id="${viva.id}">Mostrar respuestas de ${esc(viva.rotulo)}</button>` : prox ? `<button class="principal" data-a="pedirAbrir" data-id="${prox.id}">Abrir ${esc(prox.rotulo)}</button>` : ''}${sig ? `<button class="${viva || prox ? '' : 'principal'}" data-a="pedirFase" data-f="${sig}">Pasar a: ${NOMBRE_FASE[sig]}</button>` : ''}
       ${v.restante != null ? '<button data-a="tiempo" data-s="60">+1 minuto</button><button data-a="tiempo" data-s="300">+5 minutos</button>' : ''}
-      <a class="boton" href="/proyector?id=${v.id}" target="_blank" rel="noopener">Vista para proyectar</a><button data-a="pedirPausa">Pausar clase</button><button data-a="sonido" aria-pressed="${sonido}">Sonido: ${sonido ? 'sí' : 'no'}</button>${botonCierre}`}</div>`}
-    <h2 class="zona">Lo que ves tú <small>cambiar de pestaña no afecta a los estudiantes</small></h2><div class="pestanas" role="tablist">${Object.keys(PESTANAS).filter(p => p !== 'pares' || v.fases.includes('pares')).map(p => `<button role="tab" aria-selected="${p === pestana}" data-a="pestana" data-v="${p}">${ROTULO[p]}${p === 'apelaciones' && n.pend ? ` (${n.pend})` : p === 'casos' && porCalificar(v) ? ` (${porCalificar(v)})` : ''}</button>`).join('')}</div>
+      <a class="boton" href="/proyector?id=${v.id}" target="_blank" rel="noopener">Vista para proyectar</a><button data-a="pedirPausa">Pausar ${cosa}</button><button data-a="sonido" aria-pressed="${sonido}">Sonido: ${sonido ? 'sí' : 'no'}</button>${botonCierre}`}</div>`}
+    <h2 class="zona">Lo que ves tú <small>cambiar de pestaña no afecta a los estudiantes</small></h2><div class="pestanas" role="tablist">${Object.keys(PESTANAS).filter(p => esPrueba(v) ? ['asistencia', 'vigilancia', 'preguntas', 'notas'].includes(p) : p !== 'pares' || v.fases.includes('pares')).map(p => `<button role="tab" aria-selected="${p === pestana}" data-a="pestana" data-v="${p}">${ROTULO[p]}${p === 'apelaciones' && n.pend ? ` (${n.pend})` : p === 'casos' && porCalificar(v) ? ` (${porCalificar(v)})` : ''}</button>`).join('')}</div>
     <div>${PESTANAS[pestana](v)}</div>`);
   fijarReloj(v.cerrada ? null : v.restante, v.cerrada || v.pausa || !CON_RELOJ.includes(v.fase) || (v.fase === 'aplicacion' && v.reglas >= 3 && !viva) ? '' : 'Sin límite');
 }
@@ -256,50 +260,66 @@ let sucio = false, turnoPrevia = 0, esperaPrevia = 0;
 const formActividad = () => document.querySelector('form[data-f=actividad]');
 async function previsualizar() {
   const f = formActividad(), z = $('#previa'); if (!f || !z) return;
-  const turno = ++turnoPrevia, r = await pedir('revisar', { rat: f.rat.value, casos: f.casos.value });
-  if (turno === turnoPrevia && z.isConnected) pintar(z, previa(r));
+  const turno = ++turnoPrevia, r = await pedir('revisar', { rat: f.rat.value, casos: f.casos?.value || '' });
+  if (turno === turnoPrevia && z.isConnected) pintar(z, previa(r, !f.casos));
 }
 const programarPrevia = () => { clearTimeout(esperaPrevia); esperaPrevia = setTimeout(() => previsualizar().catch(() => {}), 500); };
-function previa({ rat, casos }) {
+function previa({ rat, casos }, sinCasos) {
   const todas = [...rat.preguntas, ...casos.preguntas], errores = [...rat.errores.map(e => 'Prueba · ' + e), ...casos.errores.map(e => 'Casos · ' + e)];
   if (!todas.length && !errores.length) return '<h2>Vista previa</h2><p class="nota">Aparecerá aquí mientras escribes.</p>';
   const larga = rat.preguntas.filter(p => p.masLarga).length, niveles = [...new Set(todas.map(p => p.bloom).filter(Boolean))].map(k => `${k}: ${todas.filter(p => p.bloom === k).length}`), sinNivel = todas.filter(p => !p.bloom).length;
   const una = (p, t) => `<li><p class="cuenta">${t}${p.bloom ? ` · Bloom: ${p.bloom}` : ''}${p.minutos ? ` · ${p.minutos} min` : ''}</p>${p.info ? `<p class="info">${parrafos(p.info)}</p>` : ''}<p><strong>${parrafos(p.texto)}</strong></p>${p.imagen ? `<img class="lamina" src="${esc(p.imagen)}" alt="Imagen de la pregunta">` : ''}
     ${p.opciones.length ? `<ul class="lista-op">${p.opciones.map((o, i) => `<li class="${o.id === p.correcta ? 'bien' : ''}">${letra(i)}. ${esc(o.texto)}${o.id === p.correcta ? ' <em>✓ Correcta</em>' : ''}</li>`).join('')}</ul>` : '<p class="nota">Respuesta abierta.</p>'}${p.masLarga ? '<p class="ambar">La correcta es la opción más larga: puede dar una pista.</p>' : ''}${p.explicacion ? `<p class="explica">${parrafos(p.explicacion)}</p>` : ''}</li>`;
-  return `<h2>Vista previa</h2><p><strong>${rat.preguntas.length} ${rat.preguntas.length === 1 ? 'pregunta' : 'preguntas'} · ${contarCasos({ casos: casos.preguntas })} · ${errores.length ? `<span class="rojo">${errores.length} ${errores.length === 1 ? 'error' : 'errores'}</span>` : '<span class="verde">sin errores</span>'}</strong></p>
+  return `<h2>Vista previa</h2><p><strong>${rat.preguntas.length} ${rat.preguntas.length === 1 ? 'pregunta' : 'preguntas'}${sinCasos ? '' : ` · ${contarCasos({ casos: casos.preguntas })}`} · ${errores.length ? `<span class="rojo">${errores.length} ${errores.length === 1 ? 'error' : 'errores'}</span>` : '<span class="verde">sin errores</span>'}</strong></p>
     ${errores.length ? `<ul class="banda falla lista-errores">${errores.map(e => `<li>${esc(e)}</li>`).join('')}</ul>` : ''}
     ${larga ? `<p class="ambar">En ${larga} de ${rat.preguntas.length} preguntas la correcta es la opción más larga.</p>` : ''}${niveles.length ? `<p class="nota">Niveles de Bloom. ${niveles.join(' · ')}${sinNivel ? ` · Sin nivel: ${sinNivel}` : ''}</p>` : ''}
     ${todas.length ? `<details id="previaTodo" open><summary>Ver cómo se leyó cada pregunta</summary><p class="nota">Solo tú ves esto. Los estudiantes no ven la correcta, el nivel de Bloom ni estos avisos.</p><ol class="previa">${rat.preguntas.map((p, i) => una(p, `Pregunta ${i + 1}`)).join('')}${casos.preguntas.map((p, i) => { const antes = casos.preguntas[i - 1]; return `${p.caso !== antes?.caso && (p.titulo || p.intro) ? `<li><h3>${esc(p.titulo || 'Caso ' + p.caso)}</h3><p>${parrafos(p.intro)}</p></li>` : ''}${una(p, `Caso ${p.caso}, etapa ${p.etapa}`)}`; }).join('')}</ol></details>` : ''}`;
 }
 window.addEventListener('beforeunload', e => { if (sucio && formActividad()) e.preventDefault(); });
 
+const listaAbiertas = xs => xs.map(s => `<section class="hoja fila"><div><h2>${esc(s.titulo)}</h2><p>${esc(s.curso)} · ${s.pausada ? 'en pausa' : 'abierta'} en ${NOMBRE_FASE[s.fase]}</p></div><button class="principal" data-a="ir" data-n="vivo" data-id="${s.id}">Abrir panel</button></section>`).join('');
+const listaViejas = (xs, titulo) => xs.length ? `<h2>${titulo}</h2>${xs.map(s => `<section class="hoja fila"><div><strong>${esc(s.titulo)}</strong><p>${esc(s.curso)} · ${fecha(s.creada)} · ${s.alumnos} estudiantes</p></div><div><button data-a="ir" data-n="vivo" data-id="${s.id}">Ver resultados</button> ${borrar('sesion', s.id)}</div></section>`).join('')}` : '';
+const listaActividades = xs => xs.map(a => `<section class="hoja fila"><div><h2>${esc(a.titulo)}</h2><p>${a.borrador ? `<strong class="ambar">Borrador:</strong> aún no se puede usar${esPrueba(a) ? '' : ' en clase'}` : `${a.rat.length} ${a.rat.length === 1 ? 'pregunta' : 'preguntas'}${esPrueba(a) ? '' : ` · ${contarCasos(a)}`}${a.edicion ? ' · <strong class="ambar">tiene cambios en borrador</strong>' : ''}`}</p></div><div><button data-a="ir" data-n="actividad" data-id="${a.id}">Editar</button> <button data-a="duplicar" data-id="${a.id}">Duplicar</button> ${borrar('actividad', a.id)}</div></section>`).join('');
+const opcionesCurso = () => datos.cursos.map(c => `<option value="${c.id}">${esc(c.nombre)}</option>`).join('');
+const opcionesActividad = xs => xs.filter(a => !a.borrador).map(a => `<option value="${a.id}">${esc(a.titulo)}</option>`).join('');
 const PAGINAS = {
+  pruebas: () => {
+    const ses = datos.sesiones.filter(esPrueba), propias = datos.actividades.filter(esPrueba), tbl = opcionesActividad(datos.actividades.filter(a => !esPrueba(a))), hay = opcionesActividad(propias);
+    return `<div class="cab"><h1>Pruebas</h1><button class="principal" data-a="ir" data-n="actividad" data-tipo="prueba">Nueva prueba</button></div><p>Pruebas individuales fuera de TBL: sin equipos, apelaciones ni casos, con la misma vigilancia de pantalla completa.</p>${listaAbiertas(ses.filter(s => !s.cerrada))}
+    <form class="hoja" data-f="prueba"><h2>Tomar una prueba</h2>
+      <div class="campos"><label>Curso<select name="cursoId" required>${opcionesCurso()}</select></label>
+      <label>Preguntas<select name="actividadId" required>${hay ? `<optgroup label="Tus pruebas">${hay}</optgroup>` : ''}${tbl ? `<optgroup label="Prueba de una actividad TBL">${tbl}</optgroup>` : ''}</select></label>
+      <label>Minutos (0 = sin límite)<input type="number" name="minIrat" value="30" min="0" max="240"></label><label>Nota máxima<input type="number" name="notaMaxima" value="10" min="1" max="100" step="any"></label></div>
+      <label class="casilla"><input type="checkbox" name="vigilarIrat" checked> Vigilar la pantalla completa</label><label class="casilla"><input type="checkbox" name="barajar" checked> Barajar preguntas y opciones (desmárcalo si usas «todas las anteriores»)</label><label class="casilla"><input type="checkbox" name="verRespuestas"> Mostrar las respuestas correctas junto con la nota</label>
+      <button class="principal">Preparar prueba</button><p class="nota">Se abre la sala de espera. El tiempo empieza cuando pases a «Prueba individual».</p><p class="error" role="alert"></p></form>
+    ${propias.length ? `<h2>Pruebas guardadas</h2>${listaActividades(propias)}` : ''}${listaViejas(ses.filter(s => s.cerrada), 'Pruebas anteriores')}`;
+  },
   clases: () => {
-    const abiertas = datos.sesiones.filter(s => !s.cerrada), viejas = datos.sesiones.filter(s => s.cerrada);
-    return `<h1>Clases</h1>${abiertas.map(s => `<section class="hoja fila"><div><h2>${esc(s.titulo)}</h2><p>${esc(s.curso)} · ${s.pausada ? 'en pausa' : 'abierta'} en ${NOMBRE_FASE[s.fase]}</p></div><button class="principal" data-a="ir" data-n="vivo" data-id="${s.id}">Abrir panel</button></section>`).join('')}
+    const ses = datos.sesiones.filter(s => !esPrueba(s));
+    return `<h1>Clases</h1>${listaAbiertas(ses.filter(s => !s.cerrada))}
     <form class="hoja" data-f="sesion"><h2>Iniciar una clase</h2>
-      <div class="campos"><label>Curso<select name="cursoId" id="fc" required>${datos.cursos.map(c => `<option value="${c.id}">${esc(c.nombre)}</option>`).join('')}</select></label>
-      <label>Actividad<select name="actividadId" id="fa" required>${datos.actividades.filter(a => !a.borrador).map(a => `<option value="${a.id}">${esc(a.titulo)}</option>`).join('')}</select></label></div>
+      <div class="campos"><label>Curso<select name="cursoId" id="fc" required>${opcionesCurso()}</select></label>
+      <label>Actividad<select name="actividadId" id="fa" required>${opcionesActividad(datos.actividades.filter(a => !esPrueba(a)))}</select></label></div>
       <fieldset><legend>Minutos por fase (0 = sin límite)</legend><div class="campos"><label>Individual<input type="number" name="minIrat" value="15" min="0" max="240"></label><label>En equipo<input type="number" name="minTrat" value="20" min="0" max="240"></label><label>Cada etapa de casos<input type="number" name="minApp" value="10" min="0" max="240"></label><label>Apelaciones<input type="number" name="minApelaciones" value="10" min="0" max="240"></label><label>Aclaración<input type="number" name="minAclaracion" value="10" min="0" max="240"></label><label>Discusión<input type="number" name="minDiscusion" value="10" min="0" max="240"></label></div></fieldset>
       <fieldset><legend>Peso en la nota</legend><div class="campos"><label>Individual<input type="number" name="pesoIrat" value="4" min="0" max="100" step="any"></label><label>En equipo<input type="number" name="pesoTrat" value="2" min="0" max="100" step="any"></label><label>Casos<input type="number" name="pesoApp" value="4" min="0" max="100" step="any"></label><label id="cajaPares" hidden>Pares<input type="number" name="pesoPares" value="1" min="0" max="100" step="any"></label></div><label class="casilla"><input type="checkbox" name="pares"> Evaluación de pares en la plataforma</label><p class="nota" id="maxima"></p></fieldset>
       <fieldset><legend>Seguridad</legend><label class="casilla"><input type="checkbox" name="vigilarIrat" checked> Vigilar la prueba individual</label><label class="casilla"><input type="checkbox" name="vigilarTrat" checked> Vigilar la prueba en equipo</label><label class="casilla"><input type="checkbox" name="barajar" checked> Barajar preguntas y opciones (desmárcalo si usas «todas las anteriores»)</label></fieldset>
       <button class="principal">Iniciar clase</button><p class="error" role="alert"></p></form>
-    ${viejas.length ? `<h2>Clases anteriores</h2>${viejas.map(s => `<section class="hoja fila"><div><strong>${esc(s.titulo)}</strong><p>${esc(s.curso)} · ${fecha(s.creada)} · ${s.alumnos} estudiantes</p></div><div><button data-a="ir" data-n="vivo" data-id="${s.id}">Ver resultados</button> ${borrar('sesion', s.id)}</div></section>`).join('')}` : ''}`;
+    ${listaViejas(ses.filter(s => s.cerrada), 'Clases anteriores')}`;
   },
-  actividades: () => `<div class="cab"><h1>Actividades</h1><button class="principal" data-a="ir" data-n="actividad">Nueva actividad</button></div>${datos.actividades.map(a => `<section class="hoja fila"><div><h2>${esc(a.titulo)}</h2><p>${a.borrador ? '<strong class="ambar">Borrador:</strong> aún no se puede usar en clase' : `${a.rat.length} ${a.rat.length === 1 ? 'pregunta' : 'preguntas'} · ${contarCasos(a)}${a.edicion ? ' · <strong class="ambar">tiene cambios en borrador</strong>' : ''}`}</p></div><div><button data-a="ir" data-n="actividad" data-id="${a.id}">Editar</button> <button data-a="duplicar" data-id="${a.id}">Duplicar</button> ${borrar('actividad', a.id)}</div></section>`).join('') || '<p class="vacio">Crea tu primera actividad para poder iniciar una clase.</p>'}`,
-  actividad: ({ id }) => {
-    const act = datos.actividades.find(x => x.id === id), a = act?.edicion || act || { titulo: '', enlace: '', indicaciones: '', ratTexto: '', casosTexto: '' };
-    return `<h1>${id ? 'Editar actividad' : 'Nueva actividad'}</h1>${act?.edicion && !act.borrador ? `<p class="banda activa"><span><strong>Estás viendo tu borrador.</strong> En clase se sigue usando la última versión guardada hasta que pulses «Guardar actividad».</span><button data-a="descartar" data-id="${id}">Descartar borrador</button></p>` : ''}
-    <form class="hoja" data-f="actividad"><input type="hidden" name="id" value="${id || ''}">
+  actividades: () => `<div class="cab"><h1>Actividades</h1><button class="principal" data-a="ir" data-n="actividad">Nueva actividad</button></div>${listaActividades(datos.actividades.filter(a => !esPrueba(a))) || '<p class="vacio">Crea tu primera actividad para poder iniciar una clase.</p>'}`,
+  actividad: ({ id, tipo }) => {
+    const act = datos.actividades.find(x => x.id === id), a = act?.edicion || act || { titulo: '', enlace: '', indicaciones: '', ratTexto: '', casosTexto: '' }, prueba = esPrueba(act || { tipo }), cosa = prueba ? 'prueba' : 'actividad';
+    return `<h1>${id ? 'Editar' : 'Nueva'} ${cosa}</h1>${act?.edicion && !act.borrador ? `<p class="banda activa"><span><strong>Estás viendo tu borrador.</strong> Se sigue usando la última versión guardada hasta que pulses «Guardar ${cosa}».</span><button data-a="descartar" data-id="${id}">Descartar borrador</button></p>` : ''}
+    <form class="hoja" data-f="actividad"><input type="hidden" name="id" value="${id || ''}">${prueba ? '<input type="hidden" name="tipo" value="prueba">' : ''}
       <label>Título<input type="text" name="titulo" value="${esc(a.titulo)}" maxlength="150" required></label>
       <label>Indicaciones para los estudiantes<textarea name="indicaciones" rows="2">${esc(a.indicaciones)}</textarea></label>
-      <label>Enlace al material de preparación (opcional)<input type="text" name="enlace" value="${esc(a.enlace)}" placeholder="https://…"></label>
+      ${prueba ? '' : `<label>Enlace al material de preparación (opcional)<input type="text" name="enlace" value="${esc(a.enlace)}" placeholder="https://…"></label>`}
       <details class="nota" ${id ? '' : 'open'}><summary>Cómo escribir las preguntas</summary><p>Puedes pegarlas desde Word. Numera cada pregunta, pon las opciones con a) b) c) y marca la correcta con <strong>*</strong>. Son opcionales la explicación con <strong>&gt;</strong>, <strong>imagen: https://…</strong> y el nivel de <strong>Bloom:</strong> Recordar, Comprender, Aplicar, Analizar, Evaluar o Crear, que solo ves tú. Esto es solo un ejemplo: no se guarda.</p><pre>${esc(EJEMPLO)}</pre></details>
-      <label>Preguntas de la prueba (individual y en equipo)<textarea name="rat" class="codigo" rows="16" required>${esc(a.ratTexto)}</textarea></label>
-      <details class="nota"><summary>Cómo escribir un caso por etapas</summary><p>Los minutos, la información, el asterisco, la explicación y el nivel de Bloom son opcionales. Una etapa sin opciones es de respuesta abierta. Esto es solo un ejemplo: no se guarda.</p><pre>${esc(EJEMPLO_CASO)}</pre><p>También puedes escribir preguntas numeradas, como en la prueba: cada una será un caso de una sola etapa.</p></details>
-      <label>Casos de aplicación (opcional)<textarea name="casos" class="codigo" rows="10">${esc(a.casosTexto)}</textarea></label>
+      <label>Preguntas de la prueba${prueba ? '' : ' (individual y en equipo)'}<textarea name="rat" class="codigo" rows="16" required>${esc(a.ratTexto)}</textarea></label>
+      ${prueba ? '' : `<details class="nota"><summary>Cómo escribir un caso por etapas</summary><p>Los minutos, la información, el asterisco, la explicación y el nivel de Bloom son opcionales. Una etapa sin opciones es de respuesta abierta. Esto es solo un ejemplo: no se guarda.</p><pre>${esc(EJEMPLO_CASO)}</pre><p>También puedes escribir preguntas numeradas, como en la prueba: cada una será un caso de una sola etapa.</p></details>
+      <label>Casos de aplicación (opcional)<textarea name="casos" class="codigo" rows="10">${esc(a.casosTexto)}</textarea></label>`}
       <div id="previa" aria-live="polite"></div>
-      <button class="principal">Guardar actividad</button> <button type="button" data-a="borrador">Guardar como borrador</button> <button type="button" data-a="ir" data-n="actividades">Cancelar</button><p class="error" role="alert"></p><p class="nota">Un borrador puede tener errores y no se usa en clase. Los cambios valen para las próximas clases; las ya iniciadas conservan sus preguntas.</p></form>`;
+      <button class="principal">Guardar ${cosa}</button> <button type="button" data-a="borrador">Guardar como borrador</button> <button type="button" data-a="ir" data-n="${prueba ? 'pruebas' : 'actividades'}">Cancelar</button><p class="error" role="alert"></p><p class="nota">${prueba ? 'Un borrador puede tener errores y no se puede tomar. Los cambios valen para las próximas veces; una prueba ya iniciada conserva sus preguntas.' : 'Un borrador puede tener errores y no se usa en clase. Los cambios valen para las próximas clases; las ya iniciadas conservan sus preguntas.'}</p></form>`;
   },
   cursos: () => `<div class="cab"><h1>Cursos</h1><button class="principal" data-a="ir" data-n="curso">Nuevo curso</button></div>${datos.cursos.map(c => `<section class="hoja fila"><div><h2>${esc(c.nombre)}</h2><p>${c.alumnos.length} estudiantes · ${new Set(c.alumnos.map(a => a.equipo)).size} equipos</p></div><div><button data-a="ir" data-n="codigos" data-id="${c.id}">Ver códigos</button> <button data-a="ir" data-n="curso" data-id="${c.id}">Editar</button> ${borrar('curso', c.id)}</div></section>`).join('') || '<p class="vacio">Crea un curso y pega tu lista de estudiantes.</p>'}
     <section class="hoja"><h2>Copia de seguridad</h2><p>${datos.guardado.error ? `<strong class="rojo">${esc(datos.guardado.error)}</strong> ` : ''}${datos.guardado.tipo === 'nube' ? '<strong>Base de datos conectada:</strong> todo se guarda solo.' : '<strong>Sin base de datos:</strong> los datos están en el disco del servidor. Algunos servicios gratuitos lo borran al reiniciarse.'}</p><p>Guarda cursos, actividades y resultados en un archivo. Contiene datos de tus estudiantes: guárdalo en un lugar privado.</p><a class="boton" href="/api/docente/respaldo">Descargar copia</a> <label class="boton">Restaurar copia<input type="file" id="archivo" accept=".json" hidden></label>${confirmar?.restaurar ? '<p>La copia reemplaza <strong>todo</strong> lo que hay ahora. <button class="peligro" data-a="restaurar">Sí, reemplazar</button> <button data-a="cancelar">Cancelar</button></p>' : ''}</section>`,
@@ -319,17 +339,18 @@ const PAGINAS = {
 };
 function dibujar() {
   const base = { actividad: 'actividades', curso: 'cursos', codigos: 'cursos', vivo: 'clases' }[pagina.nombre] || pagina.nombre;
+  const dePrueba = pagina.nombre === 'vivo' ? esPrueba(vivo || datos.sesiones.find(x => x.id === pagina.id)) : pagina.nombre === 'actividad' && esPrueba(datos.actividades.find(x => x.id === pagina.id) || pagina);
   barra.hidden = false;
-  pintar(barra, `<strong>Clase TBL</strong><nav>${[['clases', 'Clases'], ['actividades', 'Actividades'], ['cursos', 'Cursos']].map(([k, t]) => `<button data-a="ir" data-n="${k}" ${k === base ? 'aria-current="page"' : ''}>${t}</button>`).join('')}</nav><button data-a="salir">Salir</button>`);
+  pintar(barra, `<strong>Clase TBL</strong><nav>${[['clases', 'Clases'], ['actividades', 'Actividades'], ['pruebas', 'Pruebas'], ['cursos', 'Cursos']].map(([k, t]) => `<button data-a="ir" data-n="${k}" ${k === (dePrueba ? 'pruebas' : base) ? 'aria-current="page"' : ''}>${t}</button>`).join('')}</nav><button data-a="salir">Salir</button>`);
   if (pagina.nombre === 'vivo') { if (vivo) dibujarVivo(); } else pintar(app, PAGINAS[pagina.nombre](pagina));
   calcularMaxima();
 }
-async function ir(nombre, id) {
+async function ir(nombre, id, tipo) {
   if (sucio && formActividad() && !window.confirm('Hay cambios sin guardar en esta actividad. ¿Salir y perderlos?')) return;
   sucio = false;
   if (nombre !== 'vivo') { fuente?.close(); fuente = null; vivo = null; }
   confirmar = null; datos = await pedir('datos');
-  pagina = { nombre, id }; app._html = null; dibujar(); scrollTo(0, 0);
+  pagina = { nombre, id, tipo }; app._html = null; dibujar(); scrollTo(0, 0);
   if (nombre === 'actividad') previsualizar().catch(() => {});
   if (nombre === 'vivo') { pestana = 'vigilancia'; verClave = false; abrirVivo(id); }
 }
@@ -342,7 +363,7 @@ function entrada() {
 const enSesion = (ruta, d) => pedir('sesion/' + ruta, { id: vivo.id, ...d });
 let copia = null;
 const ACCIONES = {
-  ir: d => ir(d.n, d.id), salir: () => pedir('salir', {}).then(entrada), imprimir: () => print(),
+  ir: d => ir(d.n, d.id, d.tipo), salir: () => pedir('salir', {}).then(entrada), imprimir: () => print(),
   pestana: d => { pestana = d.v; dibujar(); }, abrir: d => { abierto = abierto === d.id ? null : d.id; dibujar(); },
   pedirFase: d => { confirmar = { fase: d.f }; dibujar(); }, pedirCierre: () => { confirmar = { cerrar: true }; dibujar(); },
   pedirBorrar: d => { confirmar = { borrar: d.id }; dibujar(); }, cancelar: () => { confirmar = null; dibujar(); },
@@ -363,7 +384,7 @@ const ACCIONES = {
   tiempo: d => enSesion('tiempo', { segundos: Number(d.s) }), alumno: d => enSesion('alumno', { alumno: d.id, accion: d.v }),
   apelacion: d => enSesion('apelacion', { apelacion: d.id, aceptar: !!d.v }),
   sonido: () => { sonido = !sonido; localStorage.setItem('sonido', sonido ? 'si' : 'no'); pitar(); dibujar(); },
-  duplicar: d => pedir('actividad/duplicar', { id: d.id }).then(() => { brindis('Copia creada.'); return ir('actividades'); }),
+  duplicar: d => pedir('actividad/duplicar', { id: d.id }).then(() => { brindis('Copia creada.'); return ir(pagina.nombre); }),
   descartar: d => { if (!window.confirm('¿Descartar el borrador y volver a la última versión guardada?')) return; sucio = false; return pedir('actividad/descartar', { id: d.id }).then(() => ir('actividad', d.id)); },
   borrador: async () => {
     const f = formActividad(), r = await pedir('actividad', { ...Object.fromEntries(new FormData(f)), borrador: true });
@@ -397,7 +418,8 @@ document.addEventListener('change', async e => {
 const ENVIOS = {
   entrar: d => api('/api/docente/entrar', d).then(() => ir('clases')),
   sesion: d => pedir('sesion/crear', { cursoId: d.cursoId, actividadId: d.actividadId, config: { ...d, vigilarIrat: !!d.vigilarIrat, vigilarTrat: !!d.vigilarTrat, barajar: !!d.barajar, pares: !!d.pares } }).then(r => ir('vivo', r.id)),
-  actividad: d => pedir('actividad', d).then(() => { sucio = false; brindis('Actividad guardada.'); return ir('actividades'); }),
+  prueba: d => pedir('sesion/crear', { tipo: 'prueba', cursoId: d.cursoId, actividadId: d.actividadId, config: { ...d, vigilarIrat: !!d.vigilarIrat, barajar: !!d.barajar, verRespuestas: !!d.verRespuestas } }).then(r => ir('vivo', r.id)),
+  actividad: d => pedir('actividad', d).then(() => { sucio = false; brindis(d.tipo ? 'Prueba guardada.' : 'Actividad guardada.'); return ir(d.tipo ? 'pruebas' : 'actividades'); }),
   curso: d => pedir('curso', d).then(r => { brindis('Curso guardado.'); return ir('codigos', r.id); })
 };
 document.addEventListener('submit', async e => {
