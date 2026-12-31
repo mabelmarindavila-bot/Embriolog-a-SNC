@@ -12,8 +12,9 @@ No debe romperse: reloj, +1 y +5 minutos, pausar y reanudar otro día, ocultar t
 | 3. Evaluación de pares | Hecho y aprobado |
 | 4. Prueba en equipo | Hecho y aprobado |
 | 5. Casos por etapas | Hecho y aprobado |
-| 6. Pantalla de la docente | Hecho; falta el visto bueno |
-| 7 y 8 | Pendientes |
+| 6. Pantalla de la docente | Hecho y aprobado |
+| 7. Pantalla del estudiante | Hecho; falta el visto bueno. Falta probar en teléfonos reales |
+| 8 | Pendiente |
 
 ## Decisiones
 - **Notas sobre 10.** Sin pares: individual 4, equipo 2, casos 4. Con pares: individual 4, equipo 2, casos 3, pares 1. (Sustituye los totales de los puntos 17 y 18.)
@@ -29,6 +30,8 @@ No debe romperse: reloj, +1 y +5 minutos, pausar y reanudar otro día, ocultar t
 - **Etapas:** se abren en orden y de una en una. El reloj es de cada etapa. Mostrar las respuestas no tiene vuelta atrás y es distinto de mostrar la correcta. Quien no ha marcado su elección no ve la respuesta de su equipo. El portavoz puede enviar aunque falte alguien por elegir. Las etapas sin abrir no cuentan en la nota y las justificaciones sin calificar cuentan 0, con aviso. La asistencia es de toda la fase, no de cada etapa.
 - **Avisos al cambiar de fase:** informan, nunca impiden pasar. Quien no asistió no cuenta como entrega pendiente.
 - **Comparación individual/equipo:** en el panel, desde Apelaciones; en la proyección, solo al mostrar la respuesta, porque los porcentajes delatan la clave.
+- **A cero:** la individual se da por entregada (se calcula, no se guarda: con más tiempo se reabre, salvo para quien pulsó Entregar). En los casos se envía lo que el portavoz tenía escrito si está completo. Las apelaciones a medio escribir no se envían.
+- **Sin conexión:** las respuestas se reintentan en orden y se guardan también en el navegador. Si llegan con el tiempo vencido, no cuentan.
 - **Pares:** promedio de 1 a 5 convertido en proporción (5 = todo). Si nadie evaluó a alguien, avisar y que decida la docente (0 hasta entonces). Ausente en esa fase = 0, como en las demás.
 - Los integrantes siguen automáticamente la pregunta del portavoz.
 - **Fotos:** no se pueden impedir. Nombre muy tenue en el fondo y en una línea pequeña entre enunciado y opciones.

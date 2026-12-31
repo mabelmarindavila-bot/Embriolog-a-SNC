@@ -34,15 +34,21 @@ export function brindis(texto, tipo = '') {
   setTimeout(() => d.remove(), tipo === 'alerta' ? 9000 : 4500);
 }
 
-let fin = null;
-export function fijarReloj(restante) { fin = restante == null ? null : performance.now() + restante; marcar(); }
+let fin = null, sinFin = '', previo = null, oyente = null; const ultimos = {};
+/* «texto» es lo que se lee cuando la fase no tiene reloj, por ejemplo «Sin límite». */
+export function fijarReloj(restante, texto = '') { fin = restante == null ? null : performance.now() + restante; sinFin = texto; marcar(); }
+/* Avisa al cruzar 5 minutos, 1 minuto y cero mientras el reloj corre (no por saltos al cambiar de fase). */
+export const alMarcar = f => { oyente = f; };
 function marcar() {
-  const r = $('#reloj'); if (!r) return;
-  if (fin == null) { r.hidden = true; return; }
-  const s = Math.max(0, Math.ceil((fin - performance.now()) / 1000));
-  r.hidden = false;
-  r.textContent = s ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : 'Se acabó el tiempo';
-  r.classList.toggle('poco', s <= 60);
+  const r = $('#reloj'), s = fin == null ? null : Math.max(0, Math.ceil((fin - performance.now()) / 1000));
+  if (s == null || s > previo + 5) for (const u in ultimos) delete ultimos[u]; // reloj nuevo o más tiempo: se vuelve a avisar
+  if (s != null && previo != null && previo > s && previo - s <= 5) for (const u of [300, 60, 0])
+    if (previo > u && s <= u && !(performance.now() - ultimos[u] < 20000)) { ultimos[u] = performance.now(); oyente?.(u); }
+  previo = s;
+  if (!r) return;
+  r.hidden = s == null && !sinFin;
+  r.textContent = s == null ? sinFin : s ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : document.body.classList.contains('alumno') ? '0:00' : 'Se acabó el tiempo';
+  r.classList.toggle('poco', s != null && s <= 60); r.classList.toggle('quieto', s == null);
 }
 setInterval(marcar, 500);
 
@@ -52,6 +58,8 @@ export function compara(c) {
   return `<div class="compara">${fila('Individual', c.acertaron, c.respondieron)}${fila('Equipos, primer intento', c.alPrimero, c.equipos)}${fila('Equipos, al final', c.alFinal, c.equipos)}</div>`;
 }
 
+// Fases en las que tiene sentido decir «Sin límite».
+export const CON_RELOJ = ['irat', 'trat', 'apelaciones', 'aclaracion', 'aplicacion', 'revelar'];
 export const NOMBRE_FASE = {
   pausa: 'En pausa', asistencia: 'Asistencia',
   espera: 'Inicio', irat: 'Prueba individual', trat: 'Prueba en equipo', apelaciones: 'Apelaciones', aclaracion: 'Aclaración',

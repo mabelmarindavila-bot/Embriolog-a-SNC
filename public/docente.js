@@ -1,4 +1,4 @@
-import { $, esc, parrafos, api, pintar, brindis, fijarReloj, compara, NOMBRE_FASE } from './comun.js';
+import { $, esc, parrafos, api, pintar, brindis, fijarReloj, compara, CON_RELOJ, NOMBRE_FASE } from './comun.js';
 
 const app = $('#app'), barra = $('#barra');
 let datos = null, pagina = { nombre: 'clases' }, vivo = null, fuente = null, pestana = 'vigilancia', abierto = null, confirmar = null;
@@ -205,7 +205,7 @@ function dibujarVivo() {
       <a class="boton" href="/proyector?id=${v.id}" target="_blank" rel="noopener">Vista para proyectar</a><button data-a="pedirPausa">Pausar clase</button><button data-a="sonido" aria-pressed="${sonido}">Sonido: ${sonido ? 'sí' : 'no'}</button>${botonCierre}`}</div>`}
     <h2 class="zona">Lo que ves tú <small>cambiar de pestaña no afecta a los estudiantes</small></h2><div class="pestanas" role="tablist">${Object.keys(PESTANAS).filter(p => p !== 'pares' || v.fases.includes('pares')).map(p => `<button role="tab" aria-selected="${p === pestana}" data-a="pestana" data-v="${p}">${ROTULO[p]}${p === 'apelaciones' && n.pend ? ` (${n.pend})` : p === 'casos' && porCalificar(v) ? ` (${porCalificar(v)})` : ''}</button>`).join('')}</div>
     <div>${PESTANAS[pestana](v)}</div>`);
-  fijarReloj(v.cerrada ? null : v.restante);
+  fijarReloj(v.cerrada ? null : v.restante, v.cerrada || v.pausa || !CON_RELOJ.includes(v.fase) || (v.fase === 'aplicacion' && v.reglas >= 3 && !viva) ? '' : 'Sin límite');
 }
 function abrirVivo(id) {
   fuente?.close(); vistos = null; vivo = null;

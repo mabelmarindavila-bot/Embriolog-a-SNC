@@ -52,7 +52,7 @@ summary{cursor:pointer;color:var(--accent);font-weight:500;margin-bottom:10px}
 .escala{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}.escala button{min-width:46px}.escala [aria-pressed=true]{background:var(--accent);color:var(--sobre)}
 .grande{font:600 3.4rem/1 Fraunces,serif}.grande small{font-size:1.1rem}.notas{display:grid;grid-template-columns:auto auto;gap:8px 24px}.notas dd{margin:0;text-align:right;font-weight:600}
 #cortina{position:fixed;inset:0;z-index:20;background:var(--bg);display:grid;place-items:center;padding:20px;overflow:auto}#cortina .hoja{max-width:520px}#cortina li{margin-bottom:6px}
-#marca{position:fixed;inset:0;z-index:4;pointer-events:none;overflow:hidden;display:flex;flex-wrap:wrap;gap:70px 60px;opacity:.07;transform:rotate(-18deg) scale(1.4);font-weight:600}
+#marca{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden;display:flex;flex-wrap:wrap;gap:70px 60px;opacity:.05;transform:rotate(-18deg) scale(1.4);font-weight:600}
 .vigilada{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.vigilada textarea{user-select:text;-webkit-user-select:text}
 /* docente */
 .ruta{list-style:none;display:flex;flex-wrap:wrap;gap:6px;padding:0;margin:0 0 14px}.ruta button{padding:7px 13px;font-size:.88rem}.ruta .pasada button{color:var(--muted);background:none}.ruta [aria-current]{background:var(--ink);color:var(--bg);opacity:1}
@@ -92,3 +92,11 @@ summary{cursor:pointer;color:var(--accent);font-weight:500;margin-bottom:10px}
 .cmp{display:grid;grid-template-columns:minmax(0,210px) minmax(60px,1fr) 120px;gap:12px;align-items:center;padding:4px 0;max-width:680px}.cmp i{height:10px;background:var(--border);border-radius:5px;overflow:hidden}.cmp i b{display:block;height:100%;background:var(--accent)}.cmp small{white-space:nowrap}
 .avisos{margin:8px 0 0;padding-left:20px}.avisos li{margin:4px 0}.mandos .cierre{margin-left:auto}
 @media (max-width:640px){.cmp{grid-template-columns:1fr auto}.cmp i{grid-column:1/-1;grid-row:2}.mandos .cierre{margin-left:0}}
+/* pantalla del estudiante: el nombre de fondo queda detrás de preguntas y opciones */
+.alumno main{z-index:1}.firma{font-size:.75rem;color:var(--muted);opacity:.75;margin:10px 0 0;letter-spacing:.02em}
+.numeros button{line-height:1.1}.numeros button:not(.hecha){border-style:dashed;border-color:var(--muted)}.numeros i{display:block;font-style:normal;font-size:.72rem;min-height:.8rem}.leyenda{font-size:.82rem;color:var(--muted);margin:-6px 0 12px}
+.alumno .opciones [aria-pressed=true]::after{content:"Marcada";font-size:.84rem;font-weight:600;color:var(--accent)}[data-a=marcar][aria-pressed=true]{background:var(--ambar-s);border-color:var(--ambar)}
+#estado{font-size:.85rem;font-weight:500;color:var(--muted);white-space:nowrap}#estado.bien{color:var(--verde)}#estado.mal{color:var(--rojo)}#reloj.quieto{font-size:.95rem;font-weight:500;color:var(--muted)}
+.alumno button,.alumno .boton{min-height:44px}.alumno #brindis{top:72px;bottom:auto}#brindis{pointer-events:none}
+.alumno main{padding-bottom:calc(80px + env(safe-area-inset-bottom))}.alumno .barra>div:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis}.alumno p,.alumno span,.alumno li,.alumno h1,.alumno h2{overflow-wrap:anywhere}
+@media (max-width:640px){.alumno #reloj{margin-left:0}.alumno .barra{flex-wrap:nowrap}.alumno .barra>div:first-child{flex:1}.alumno #estado.mal{white-space:normal;text-align:right;max-width:110px;line-height:1.2}}

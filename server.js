@@ -70,7 +70,9 @@ export async function crearServidor({ carpeta, baseDatos, clave, demora = 300, s
 
   // Quien deja de dar señales de vida durante una prueba también genera un aviso.
   const caidas = new Map(), relevables = new Set();
+  const avisadas = new Map(); // clase → reloj cuyo final ya se comunicó
   const ronda = setInterval(() => {
+    for (const s of db.sesiones) if (!s.cerrada && !s.pausa && s.finFase && avisadas.get(s.id) !== s.finFase && T.vencida(s)) { avisadas.set(s.id, s.finFase); avisar(todos(s)); }
     // Al cumplirse el plazo, su equipo ve aparecer el botón para tomar el turno.
     for (const s of db.sesiones) if (!s.cerrada && !s.pausa) for (const id of Object.values(s.portavoz)) {
       if (disponible(id)) relevables.delete(id);
@@ -153,6 +155,7 @@ export async function crearServidor({ carpeta, baseDatos, clave, demora = 300, s
       case 'ingreso': T.ingreso(s, id, d); break;
       case 'intento': T.intento(s, id, d.motivo); soloYo = true; break;
       case 'irat': T.responderIrat(s, id, d.pregunta, d.opcion); soloYo = true; break;
+      case 'marcar': T.marcarRevisar(s, id, d.pregunta, !!d.revisar); soloYo = true; break;
       case 'entregar': T.entregarIrat(s, id); soloYo = true; break;
       case 'portavoz': T.portavoz(s, id, d.accion, disponible); break;
       case 'mirar': T.mirar(s, id, d.pregunta); break;

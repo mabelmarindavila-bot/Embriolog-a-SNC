@@ -61,6 +61,10 @@ En las fases de equipo solo una persona marca las respuestas; las demás ven en 
 
 En **Aclaración**, la pestaña **Preguntas** y la proyección empiezan por las más falladas y comparan el acierto individual con el de los equipos. En la proyección, la comparación aparece al mostrar la respuesta.
 
+### Lo que ve el estudiante
+
+Arriba aparece siempre **✓ Guardado**, **… Guardando**, **✎ Texto sin enviar** o **⚠ Sin conexión, reintentando**. Si se corta internet, puede seguir respondiendo: sus respuestas se envían al volver, siempre que quede tiempo. En la prueba individual puede marcar preguntas para revisar. Recibe avisos a los 5 minutos y al minuto; a cero, la prueba se entrega sola. Si das más tiempo, se reabre para quien no la había entregado.
+
 ### Casos por etapas
 
 Al editar una actividad, abre **Cómo escribir un caso por etapas** para ver el formato. Las preguntas numeradas de siempre siguen valiendo: cada una es un caso de una sola etapa.

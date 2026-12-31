@@ -429,6 +429,19 @@ test('minutos en apelaciones, aclaración y discusión: opcionales y con +1', ()
   delete s.config.minutos.revelar; T.cambiarFase(s, 'revelar', 0); assert.equal(s.finFase, null); // clase anterior
 });
 
+test('individual: a cero se entrega sola y con más tiempo se reabre', () => {
+  const { s, ids: [ana, beto, carla], en } = montar({ minIrat: 1, vigilarIrat: false }), [p, q] = s.actividad.rat;
+  T.cambiarFase(s, 'irat', 0); T.registrarPresencia(s, id => id !== carla, 1);
+  T.responderIrat(s, ana, p.id, p.correcta, 1); T.marcarRevisar(s, ana, q.id, true); T.entregarIrat(s, beto, 2);
+  assert.throws(() => T.marcarRevisar(s, beto, q.id, true), /entregaste/);
+  assert.deepEqual(T.vistaAlumno(s, ana, en, 10).revisar, { [q.id]: true }); assert.equal(T.vistaAlumno(s, ana, en, 10).entregado, false);
+  let v = T.vistaAlumno(s, ana, en, 70000); assert.deepEqual([v.entregado, v.porTiempo], [true, true]);
+  assert.equal(T.vistaAlumno(s, beto, en, 70000).porTiempo, false);
+  assert.deepEqual(T.vistaDocente(s, en, 70000).equipos.flatMap(e => e.alumnos).map(a => a.entregado), [true, true, false]); // Carla no vino
+  T.sumarTiempo(s, 300, 70000); v = T.vistaAlumno(s, ana, en, 71000); assert.equal(v.entregado, false);
+  T.responderIrat(s, ana, q.id, q.correcta, 72000); assert.equal(T.vistaAlumno(s, beto, en, 71000).entregado, true); // quien entregó, entregó
+});
+
 test('editar el curso conserva los códigos y reparte a quien no tiene equipo', () => {
   const { db, c } = montar();
   const antes = c.alumnos[0].codigo;

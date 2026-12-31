@@ -1,4 +1,4 @@
-import { $, esc, parrafos, api, pintar, brindis, fijarReloj, NOMBRE_FASE } from './comun.js';
+import { $, esc, parrafos, api, pintar, brindis, fijarReloj, alMarcar, CON_RELOJ, NOMBRE_FASE } from './comun.js';
 
 const app = $('#app'), barra = $('#barra'), cortina = $('#cortina');
 let vista = null, actual = 0, eraPortavoz = false, faseVista = '', fuente = null, confirmar = null;
@@ -22,8 +22,8 @@ async function vaciar() {
   if (enviando) return; enviando = true;
   while (cola.length) {
     const { ruta, datos, t } = cola[0];
-    try { await api('/api/alumno/' + ruta, { ...datos, hace: performance.now() - t }); cola.shift(); }
-    catch (e) { if (e.red) { await new Promise(r => setTimeout(r, 2000)); continue; } cola.shift(); if (e.entrar) { cola.length = 0; pedirCodigo(); } }
+    try { await api('/api/alumno/' + ruta, { ...datos, hace: performance.now() - t }); cola.shift(); red(true); }
+    catch (e) { if (e.red) { red(false); await new Promise(r => setTimeout(r, 2000)); continue; } cola.shift(); if (e.entrar) { cola.length = 0; pedirCodigo(); } }
   }
   enviando = false;
 }
@@ -97,10 +97,87 @@ function dibujarCortina() {
   cortina.querySelector('button')?.focus();
 }
 
+/* ==================== ENVÍOS Y CONEXIÓN ====================
+   Lo que se responde sale en orden y se reintenta hasta que llega. Se guarda además en este
+   navegador, por si la persona recarga antes de recuperar la conexión. */
+const REINTENTA = new Set(['irat', 'marcar', 'entregar', 'trat', 'elegir', 'caso', 'par', 'apelar']);
+const pendientes = []; let corriendo = false, sinRed = false;
+const enCola = (ruta, id = '') => pendientes.some(x => x.clave === ruta + ':' + id);
+function red(ok) { if (sinRed === !ok) return; sinRed = !ok; pintarEstado(); }
+function pintarEstado() {
+  const z = $('#estado'); if (!z) return;
+  const borrador = [...app.querySelectorAll('textarea')].some(t => t.value.trim() !== t.defaultValue.trim());
+  const [clase, texto] = sinRed ? ['mal', '⚠ Sin conexión, reintentando'] : pendientes.length ? ['', '… Guardando'] : borrador ? ['', '✎ Texto sin enviar'] : ['bien', '✓ Guardado'];
+  if (z.textContent !== texto) { z.textContent = texto; z.className = clase; }
+}
+document.addEventListener('input', pintarEstado);
+window.addEventListener('offline', () => red(false));
+window.addEventListener('online', () => latir());
+const LLAVE = 'tbl_pendientes';
+function guardarCola() {
+  try {
+    if (!pendientes.length) localStorage.removeItem(LLAVE);
+    else if (vista?.yo) localStorage.setItem(LLAVE, JSON.stringify({ sesion: vista.sesion, yo: vista.yo.id, lista: pendientes.map(({ ruta, datos, clave }) => ({ ruta, datos, clave })) }));
+  } catch { /* navegación privada: se sigue reintentando mientras la página esté abierta */ }
+}
+function recuperarCola() {
+  try {
+    const g = JSON.parse(localStorage.getItem(LLAVE)); localStorage.removeItem(LLAVE);
+    if (g && g.sesion === vista.sesion && g.yo === vista.yo?.id) { pendientes.unshift(...g.lista.map(x => ({ ...x, fin: [] }))); correr(); }
+  } catch { /* nada que recuperar */ }
+}
+// Mientras algo no llega, la pantalla muestra lo que la persona marcó y no lo último que supo el servidor.
+function superponer() {
+  for (const { ruta, datos: d } of pendientes) {
+    if (ruta === 'irat' && vista.respuestas) vista.respuestas = { ...vista.respuestas, [d.pregunta]: d.opcion };
+    if (ruta === 'marcar' && vista.revisar) vista.revisar = { ...vista.revisar, [d.pregunta]: d.revisar };
+    if (ruta === 'entregar' && vista.respuestas) vista.entregado ||= 'pendiente';
+    if (ruta === 'elegir') { const e = vista.etapas?.find(x => x.id === d.pregunta); if (e) e.elegi = d.opcion; }
+  }
+}
+function mandar(ruta, datos = {}) {
+  if (!REINTENTA.has(ruta)) return api('/api/alumno/' + ruta, datos).then(r => { red(true); return r; }, e => { if (e.entrar) pedirCodigo(); else { if (e.red) red(false); brindis(e.message, 'alerta'); } throw e; });
+  return new Promise((ok, mal) => {
+    const clave = ruta + ':' + (datos.pregunta || datos.companero || ''), x = { ruta, datos, clave, fin: [{ ok, mal }] };
+    if (ruta === 'trat' && enCola('trat', datos.pregunta)) return ok(); // un intento cada vez
+    const i = pendientes.findIndex(y => y.clave === clave && !y.enviando);
+    if (i >= 0) x.fin.push(...pendientes.splice(i, 1)[0].fin); // la última elección sustituye a la que no salió
+    pendientes.push(x); guardarCola(); superponer(); dibujar(); correr();
+  });
+}
+async function correr() {
+  if (corriendo) return; corriendo = true;
+  while (pendientes.length) {
+    const x = pendientes[0]; x.enviando = true;
+    try { await api('/api/alumno/' + x.ruta, x.datos); red(true); pendientes.shift(); x.fin.forEach(f => f.ok()); }
+    catch (e) {
+      if (e.red || e.estado >= 500) { red(false); x.enviando = false; await new Promise(r => setTimeout(r, 2000)); continue; }
+      pendientes.shift(); x.fin.forEach(f => f.mal(e));
+      if (e.entrar) { pendientes.length = 0; pedirCodigo(); } else brindis(e.message, 'alerta');
+    }
+    guardarCola(); if (vista) dibujar();
+  }
+  corriendo = false; pintarEstado();
+}
+const latir = () => api('/api/alumno/latido', {}).then(() => red(true), e => { if (e.entrar) pedirCodigo(); else red(false); });
+alMarcar(u => {
+  if (!vista || !['irat', 'trat', 'aplicacion', 'apelaciones'].includes(vista.fase)) return;
+  if (u) return brindis(u === 300 ? 'Quedan 5 minutos.' : 'Queda 1 minuto.', 'alerta');
+  brindis(vista.fase === 'irat' && !vista.entregado ? 'Se acabó el tiempo. Tu prueba se entrega sola.' : 'Se acabó el tiempo.', 'alerta');
+  // El portavoz que ya había escrito la respuesta no la pierde por no pulsar el botón.
+  const p = vista.etapas?.find(e => e.estado === 'abierta'), t = p && vista.portavoz?.soyYo && $('#ca-' + p.id);
+  if (!t || !t.value.trim()) return;
+  const letraSel = letraEquipo[p.id] ?? p.respuesta?.oid;
+  if ((!p.opciones.length || letraSel) && (t.value.trim() !== p.respuesta?.texto || letraSel !== p.respuesta?.oid)) ACCIONES.enviarCaso({ p: p.id }).catch(() => {});
+});
+
 /* ==================== PANTALLAS ==================== */
 const letra = i => String.fromCharCode(65 + i);
 const imagen = p => p.imagen ? `<img class="lamina" src="${esc(p.imagen)}" alt="Imagen de la pregunta">` : '';
-const navegador = (ps, hecha, fijo) => `<nav class="numeros" aria-label="Preguntas">${ps.map((p, i) => `<button data-a="ir" data-i="${i}" class="${hecha(p) ? 'hecha' : ''}" ${i === actual ? 'aria-current="true"' : ''} ${fijo ? 'disabled' : ''} aria-label="Pregunta ${i + 1}${hecha(p) ? ', respondida' : ''}">${i + 1}</button>`).join('')}</nav>`;
+// El estado se lee por el signo y el borde, no solo por el color.
+const navegador = (ps, hecha, fijo, revisar = {}) => `<nav class="numeros" aria-label="Preguntas">${ps.map((p, i) => { const h = hecha(p), r = revisar[p.id]; return `<button data-a="ir" data-i="${i}" class="${h ? 'hecha' : ''}" ${i === actual ? 'aria-current="true"' : ''} ${fijo ? 'disabled' : ''} aria-label="Pregunta ${i + 1}, ${h ? 'respondida' : 'sin responder'}${r ? ', para revisar' : ''}">${i + 1}<i>${h ? '✓' : ''}${r ? '⚑' : ''}</i></button>`; }).join('')}</nav>`;
+// Línea pequeña con el nombre: una foto de la pregunta delata de quién era la pantalla.
+const firma = () => `<p class="firma" aria-hidden="true">${esc(vista.yo.nombre)} · ${esc(vista.yo.equipo)}</p>`;
 const pasos = n => `<div class="pasos"><button data-a="ir" data-i="${actual - 1}" ${actual ? '' : 'disabled'}>Anterior</button><button data-a="ir" data-i="${actual + 1}" ${actual < n - 1 ? '' : 'disabled'}>Siguiente</button></div>`;
 
 function bandaPortavoz() {
@@ -125,11 +202,12 @@ function etapaActual(p) {
   const yo = vista.portavoz?.soyYo, abierta = !p.opciones.length, i = p.opciones.findIndex(o => o.id === p.elegi);
   if (p.estado === 'mostrada') return `<section class="hoja"><p class="cuenta">${esc(p.rotulo)} · respuestas de todos los equipos</p>${enunciadoCaso(p)}${respuestasEquipos(p)}</section>`;
   if (p.estado === 'cerrada') return `<section class="hoja"><p class="cuenta">${esc(p.rotulo)} · cerrada</p>${enunciadoCaso(p)}<h3>Respuesta de tu equipo</h3>${respuestaPropia(p)}</section>`;
-  const individual = abierta ? '' : `<h3>1. Tu elección</h3><p class="nota">Piénsalo por tu cuenta. No suma puntos y tus compañeros no la ven.</p>
-    <div class="opciones">${p.opciones.map((o, j) => `<button data-a="elegir" data-p="${p.id}" data-o="${o.id}" aria-pressed="${p.elegi === o.id}" ${p.elegi && p.respuesta ? 'disabled' : ''}><b>${letra(j)}</b><span>${esc(o.texto)}</span></button>`).join('')}</div>`;
+  const individual = abierta ? '' : `<h3>1. Tu elección</h3><p class="nota">Piénsalo por tu cuenta. No suma puntos y tus compañeros no la ven.</p>${firma()}
+    <div class="opciones">${p.opciones.map((o, j) => `<button data-a="elegir" data-p="${p.id}" data-o="${o.id}" aria-pressed="${p.elegi === o.id}" ${(p.elegi && p.respuesta) || vista.vencido ? 'disabled' : ''}><b>${letra(j)}</b><span>${esc(o.texto)}</span></button>`).join('')}</div>`;
   const titulo = `<h3>${abierta ? 'Respuesta del equipo' : '2. Respuesta del equipo'}</h3>`;
   let equipo;
-  if (!abierta && !p.elegi) equipo = '<p class="nota">Se abre cuando marques tu elección.</p>';
+  if (vista.vencido) equipo = `<p class="aviso">Se acabó el tiempo.</p>${p.respuesta || abierta || p.elegi ? respuestaPropia(p) : ''}`;
+  else if (!abierta && !p.elegi) equipo = '<p class="nota">Se abre cuando marques tu elección.</p>';
   else {
     const sel = letraEquipo[p.id] ?? p.respuesta?.oid;
     equipo = `${p.respuesta ? '<div class="banda lista" role="status"><span><strong>Respuesta enviada.</strong> Pueden cambiarla hasta que su docente muestre las respuestas o se acabe el tiempo.</span></div>' : ''}${bandaPortavoz()}
@@ -158,28 +236,30 @@ const PANTALLAS = {
     <h2>Tu equipo</h2><ul class="equipo">${v.companeros.map(c => `<li class="${c.enLinea ? 'on' : ''}">${esc(c.nombre)}<small>${c.enLinea ? 'conectado' : 'sin conectar'}</small></li>`).join('') || '<li>Por ahora solo estás tú.</li>'}</ul>
     <p class="nota">La prueba individual empieza cuando lo indique tu docente.</p></section>`,
   irat: v => {
-    if (v.entregado) return `<section class="hoja centro"><h1>Prueba entregada</h1><p>Quédate en esta pantalla hasta que empiece la prueba en equipo. Salir sigue generando un aviso.</p></section>`;
-    const p = v.preguntas[actual], n = Object.keys(v.respuestas).length, total = v.preguntas.length;
-    return `${navegador(v.preguntas, q => v.respuestas[q.id])}<section class="hoja"><p class="cuenta">Pregunta ${actual + 1} de ${total}</p><h1 class="enunciado">${parrafos(p.texto)}</h1>${imagen(p)}
-      <div class="opciones">${p.opciones.map((o, i) => `<button data-a="irat" data-p="${p.id}" data-o="${o.id}" aria-pressed="${v.respuestas[p.id] === o.id}"><b>${letra(i)}</b><span>${esc(o.texto)}</span></button>`).join('')}</div>${pasos(total)}</section>
-      <div class="entrega"><span>${n} de ${total} respondidas. Se guardan solas.</span>${confirmar === 'entregar' ? `<span>${n < total ? `Te faltan ${total - n}. ` : ''}Ya no podrás cambiarlas.</span><button data-a="cancelar">Seguir revisando</button><button class="principal" data-a="entregar">Entregar prueba</button>` : '<button data-a="pedirEntrega">Entregar prueba</button>'}</div>`;
+    const n = Object.keys(v.respuestas).length, total = v.preguntas.length;
+    if (v.entregado) return `<section class="hoja centro"><h1>${v.entregado === 'pendiente' ? 'Entregando…' : v.porTiempo ? 'Se acabó el tiempo' : 'Prueba entregada'}</h1><p>${v.entregado === 'pendiente' ? 'No cierres esta página: se entregará en cuanto haya conexión.' : v.porTiempo ? `Tu prueba se entregó sola con ${n} de ${total} respuestas. Si tu docente da más tiempo, podrás seguir.` : 'Quédate en esta pantalla hasta que empiece la prueba en equipo. Salir sigue generando un aviso.'}</p></section>`;
+    const p = v.preguntas[actual], cuales = f => v.preguntas.map((q, i) => f(q) ? i + 1 : 0).filter(Boolean), faltan = cuales(q => !v.respuestas[q.id]), marcadas = cuales(q => v.revisar[q.id]);
+    return `${navegador(v.preguntas, q => v.respuestas[q.id], false, v.revisar)}<p class="leyenda">✓ respondida · ⚑ para revisar · borde punteado: sin responder</p><section class="hoja"><p class="cuenta">Pregunta ${actual + 1} de ${total}</p><h1 class="enunciado">${parrafos(p.texto)}</h1>${imagen(p)}${firma()}
+      <div class="opciones">${p.opciones.map((o, i) => `<button data-a="irat" data-p="${p.id}" data-o="${o.id}" aria-pressed="${v.respuestas[p.id] === o.id}"><b>${letra(i)}</b><span>${esc(o.texto)}</span></button>`).join('')}</div>
+      <p><button data-a="marcar" data-p="${p.id}" aria-pressed="${!!v.revisar[p.id]}">⚑ ${v.revisar[p.id] ? 'Marcada para revisar' : 'Marcar para revisar'}</button></p>${pasos(total)}</section>
+      <div class="entrega"><span>${n} de ${total} respondidas. Se guardan solas.</span>${confirmar === 'entregar' ? `<span>${faltan.length ? `<strong>Sin responder: ${faltan.join(', ')}.</strong> ` : ''}${marcadas.length ? `<strong>Para revisar: ${marcadas.join(', ')}.</strong> ` : ''}Al entregar ya no podrás cambiarlas.</span><button data-a="cancelar">Seguir revisando</button><button class="principal" data-a="entregar">Entregar prueba</button>` : '<button data-a="pedirEntrega">Entregar prueba</button>'}</div>`;
   },
   trat: v => {
     const yo = v.portavoz?.soyYo, sigue = v.portavoz && !yo;
     // Quien no es portavoz ve siempre la pregunta del portavoz. Al tomar el turno, se empieza por ella.
     if (sigue || (yo && !eraPortavoz)) actual = Math.max(0, v.preguntas.findIndex(q => q.id === v.enPantalla));
     eraPortavoz = !!yo;
-    const p = v.preguntas[actual], listas = v.preguntas.filter(q => q.correcta).length, total = v.preguntas.length;
+    const p = v.preguntas[actual], enviando = enCola('trat', p.id), listas = v.preguntas.filter(q => q.correcta).length, total = v.preguntas.length;
     const cierre = listas === total
       ? `<div class="banda lista" role="status"><span><strong>Prueba en equipo enviada.</strong> ${v.preguntas.reduce((t, q) => t + q.puntos, 0)} de ${total * 4} puntos. Quédense en esta pantalla: su docente abrirá la siguiente fase.</span></div>`
       : `<p class="nota">${listas} de ${total} resueltas. Cada respuesta se envía al confirmarla.</p>`;
     return `${listas === total ? cierre : ''}${bandaPortavoz()}${navegador(v.preguntas, q => q.correcta, sigue)}<section class="hoja"><p class="cuenta">Pregunta ${actual + 1} de ${v.preguntas.length}</p><h1 class="enunciado">${parrafos(p.texto)}</h1>${imagen(p)}
-      ${p.marcaste ? `<p class="marcaste">Tú marcaste: ${esc(p.marcaste)}</p>` : ''}
+      ${p.marcaste ? `<p class="marcaste">Tú marcaste: ${esc(p.marcaste)}</p>` : ''}${firma()}
       <div class="opciones">${p.opciones.map((o, i) => {
         const bien = p.correcta === o.id, mal = p.intentos.includes(o.id) && !bien;
-        return `<button data-a="trat" data-p="${p.id}" data-o="${o.id}" class="${bien ? 'bien' : mal ? 'mal' : ''} ${confirmar === o.id ? 'elegida' : ''}" ${!yo || p.correcta || mal ? 'disabled' : ''}><b>${letra(i)}</b><span>${esc(o.texto)}</span>${bien ? '<em>Correcta</em>' : mal ? '<em>No es</em>' : confirmar === o.id ? '<em>Toca otra vez para confirmar</em>' : ''}</button>`;
+        return `<button data-a="trat" data-p="${p.id}" data-o="${o.id}" class="${bien ? 'bien' : mal ? 'mal' : ''} ${confirmar === o.id ? 'elegida' : ''}" ${!yo || p.correcta || mal || v.vencido || enviando ? 'disabled' : ''}><b>${letra(i)}</b><span>${esc(o.texto)}</span>${bien ? '<em>Correcta</em>' : mal ? '<em>No es</em>' : confirmar === o.id ? '<em>Toca otra vez para confirmar</em>' : ''}</button>`;
       }).join('')}</div>
-      <p class="${!p.correcta && p.intentos.length ? 'aviso' : 'nota'}" role="status">${p.correcta ? (p.intentos.includes(p.correcta) ? `Resuelta: ${p.puntos} de 4 puntos.` : 'Se agotaron los intentos: 0 de 4 puntos. La opción correcta es la señalada.') : p.intentos.length ? `Vuelvan a discutir. Si aciertan ahora: ${p.siguiente} ${p.siguiente === 1 ? 'punto' : 'puntos'}.` : `Si aciertan al primer intento: ${p.siguiente} puntos.`}</p>${sigue ? '' : pasos(total)}</section>${listas === total ? '' : cierre}`;
+      <p class="${!p.correcta && p.intentos.length ? 'aviso' : 'nota'}" role="status">${v.vencido && !p.correcta ? 'Se acabó el tiempo. Cuenta lo que ya enviaron.' : enviando ? 'Enviando la respuesta…' : p.correcta ? (p.intentos.includes(p.correcta) ? `Resuelta: ${p.puntos} de 4 puntos.` : 'Se agotaron los intentos: 0 de 4 puntos. La opción correcta es la señalada.') : p.intentos.length ? `Vuelvan a discutir. Si aciertan ahora: ${p.siguiente} ${p.siguiente === 1 ? 'punto' : 'puntos'}.` : `Si aciertan al primer intento: ${p.siguiente} puntos.`}</p>${sigue ? '' : pasos(total)}</section>${listas === total ? '' : cierre}`;
   },
   aclaracion: v => PANTALLAS.apelaciones(v),
   apelaciones: v => {
@@ -215,19 +295,19 @@ function dibujar() {
   if (v.fase !== faseVista) { faseVista = v.fase; actual = 0; eraPortavoz = false; confirmar = null; scrollTo(0, 0); }
   barra.hidden = v.fase === 'sin_clase';
   if (v.yo) {
-    pintar(barra, `<div><strong>${esc(v.yo.nombre)}</strong><small>${esc(v.yo.equipo)}</small></div><span class="fase">${esc(NOMBRE_FASE[v.fase])}</span><span id="reloj" hidden></span>`);
+    pintar(barra, `<div><strong>${esc(v.yo.nombre)}</strong><small>${esc(v.yo.equipo)}</small></div><span class="fase">${esc(NOMBRE_FASE[v.fase])}</span><span id="estado" role="status"></span><span id="reloj" hidden></span>`);
     // El nombre de fondo desanima a fotografiar la pantalla: la foto delata a su autor.
     pintar($('#marca'), activa() ? `<span>${esc(v.yo.nombre)}</span>`.repeat(60) : '');
   }
-  fijarReloj(v.restante);
+  fijarReloj(v.restante, CON_RELOJ.includes(v.fase) && (v.fase !== 'aplicacion' || !v.etapas || v.etapas.some(e => e.estado === 'abierta')) ? 'Sin límite' : '');
   document.body.classList.toggle('vigilada', activa());
   const oculta = activa() && (!v.vigilancia.dentro || v.vigilancia.bloqueado);
   pintar(app, oculta ? '' : PANTALLAS[v.fase](v));
+  pintarEstado();
   dibujarCortina();
 }
 
 /* ==================== ACCIONES ==================== */
-const mandar = (ruta, datos = {}) => api('/api/alumno/' + ruta, datos).catch(e => { if (e.entrar) pedirCodigo(); else brindis(e.message, 'alerta'); throw e; });
 const ACCIONES = {
   entrar, ir: d => {
     actual = Number(d.i); confirmar = null; dibujar();
@@ -237,9 +317,9 @@ const ACCIONES = {
   entregar: () => mandar('entregar').then(() => { confirmar = null; }),
   irat: d => {
     const antes = vista.respuestas;
-    vista.respuestas = { ...antes, [d.p]: d.o }; dibujar(); // se ve de inmediato y se deshace si no se guardó
     return mandar('irat', { pregunta: d.p, opcion: d.o }).catch(() => { vista.respuestas = antes; dibujar(); });
   },
+  marcar: d => mandar('marcar', { pregunta: d.p, revisar: !vista.revisar[d.p] }),
   trat: d => { if (confirmar !== d.o) { confirmar = d.o; return dibujar(); } confirmar = null; return mandar('trat', { pregunta: d.p, opcion: d.o }); },
   portavoz: d => mandar('portavoz', { accion: d.v }),
   apelar: d => mandar('apelar', { pregunta: d.p, texto: $('#ap-' + d.p).value }).then(() => brindis('Apelación enviada.')),
@@ -282,7 +362,9 @@ async function conectar() {
   let primera = true;
   fuente = new EventSource('/api/alumno/vivo');
   fuente.addEventListener('vista', e => {
-    vista = JSON.parse(e.data);
+    vista = JSON.parse(e.data); red(true);
+    if (primera) recuperarCola();
+    superponer();
     // Página recién cargada pero el servidor nos creía dentro: hubo una recarga.
     if (primera && activa() && vista.vigilancia.dentro && !dentro) avisar('salida', { motivo: 'recarga' });
     primera = false;
@@ -295,7 +377,7 @@ async function conectar() {
     fuente.close(); fuente = null; vista = null; dentro = false; cortina.hidden = true; barra.hidden = true; app.inert = false;
     pintar(app, `<section class="hoja centro"><h1>Abriste la clase en otro lugar</h1><p>Solo puede estar abierta en un dispositivo o pestaña a la vez.</p><button class="principal" data-a="aqui">Continuar aquí</button></section>`);
   });
-  fuente.onerror = () => { if (fuente?.readyState === EventSource.CLOSED) { fuente = null; setTimeout(conectar, 2000); } };
+  fuente.onerror = () => { red(false); if (fuente?.readyState === EventSource.CLOSED) { fuente = null; setTimeout(conectar, 2000); } };
 }
-setInterval(() => { if (fuente) api('/api/alumno/latido', {}).catch(e => { if (e.entrar) pedirCodigo(); }); }, 8000);
+setInterval(() => { if (fuente) latir(); }, 8000);
 conectar();
