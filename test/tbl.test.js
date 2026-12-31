@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import * as T from '../lib/tbl.js';
-import { leerPreguntas } from '../lib/preguntas.js';
+import { leerPreguntas, leerCasos } from '../lib/preguntas.js';
 import { evaluarSalida } from '../politica.js';
 import { crearServidor } from '../server.js';
 
@@ -31,9 +31,10 @@ test('la clave nunca llega al estudiante durante las pruebas', () => {
   const { s, ids: [ana], en } = montar({ vigilarIrat: false, vigilarTrat: false });
   for (const f of ['irat', 'trat', 'aplicacion']) {
     T.cambiarFase(s, f);
-    const t = JSON.stringify(T.vistaAlumno(s, ana, en));
+    if (f === 'aplicacion') T.abrirEtapa(s, s.actividad.casos[0].id);
+    const v = T.vistaAlumno(s, ana, en), t = JSON.stringify(v);
     assert.ok(!t.includes('explicacion') && !t.includes('porque sí'));
-    for (const p of T.vistaAlumno(s, ana, en).preguntas) assert.ok(!p.correcta);
+    for (const p of v.preguntas || v.etapas) assert.ok(!p.correcta);
   }
 });
 
@@ -127,7 +128,7 @@ test('pausar oculta todo, congela el reloj y conserva el trabajo', () => {
   assert.equal(T.vistaAlumno(s, ana, en).vigilancia.bloqueado, true);
   const c2 = s.codigo; T.pausar(s, dosDias); T.reanudar(s, 'aplicacion', dosDias);
   assert.equal(s.codigo, c2); // una pausa corta no cambia el código
-  assert.equal(s.fase, 'aplicacion'); assert.equal(s.finFase, dosDias + 1200000);
+  assert.equal(s.fase, 'aplicacion'); assert.equal(s.finFase, null); // el reloj empieza al abrir cada etapa
 });
 
 test('tRAT: tres fallos cierran con 0 y muestran la correcta; con pocas opciones se cierra antes', () => {
@@ -158,12 +159,12 @@ test('la proyección no lleva claves ni nombres hasta liberar; el caso tampoco l
   const { s, ids: [ana], en } = montar({ pares: true, vigilarIrat: false, vigilarTrat: false });
   const [p] = s.actividad.rat, [c] = s.actividad.casos;
   for (const f of T.FASES) {
-    T.cambiarFase(s, f);
+    T.cambiarFase(s, f); if (f === 'aplicacion') T.abrirEtapa(s, c.id);
     const t = JSON.stringify(T.vistaProyector(s, en));
     assert.ok(!/"correcta"|"explicacion"|Ana|Beto|porque sí/.test(t), f);
   }
   T.cambiarFase(s, 'trat'); assert.throws(() => T.liberar(s, p.id, true), /termine la prueba/);
-  T.cambiarFase(s, 'aplicacion'); assert.throws(() => T.liberar(s, c.id, true), /discusión/);
+  s.etapas = {}; T.cambiarFase(s, 'aplicacion'); T.abrirEtapa(s, c.id); assert.throws(() => T.liberar(s, c.id, true), /respuestas de los equipos/);
   T.cambiarFase(s, 'aclaracion'); T.liberar(s, p.id, true);
   const v = T.vistaProyector(s, en).preguntas;
   assert.equal(v[0].correcta, p.correcta); assert.equal(v[0].explicacion, 'porque sí'); assert.equal(v[1].correcta, undefined);
@@ -183,7 +184,10 @@ function equipoPerfecto(quienes) {
   fase('trat', 1e6, quienes.trat(ana, beto)); T.portavoz(s, ana, 'tomar', () => true);
   for (const p of s.actividad.rat) T.responderTrat(s, ana, p.id, p.correcta, 1e6 + 2);
   fase('aplicacion', 2e6, quienes.casos(ana, beto));
-  for (const p of s.actividad.casos) T.responderCaso(s, ana, p.id, p.correcta, 'x', 2e6 + 2);
+  for (const p of s.actividad.casos) {
+    T.abrirEtapa(s, p.id, 2e6); T.elegirCaso(s, ana, p.id, p.correcta, 2e6 + 1); T.responderCaso(s, ana, p.id, p.correcta, 'x', 2e6 + 2);
+    T.mostrarEtapa(s, p.id); T.calificarJustificacion(s, 'E1', p.id, true);
+  }
   T.cambiarFase(s, 'fin');
   const nota = id => T.notas(s, s.alumnos.find(a => a.id === id));
   return { ...m, ana, beto, nota };
@@ -251,7 +255,7 @@ test('pares: desactivada no aparece ni cuenta', () => {
 });
 test('pares: con peso 1 el total sigue en 10, es anónima y sin autoevaluación', () => {
   const { s, ids: [ana, beto, carla], en } = montar({ pares: true, vigilarIrat: false, vigilarTrat: false });
-  for (const f of ['irat', 'trat', 'aplicacion', 'pares']) { T.cambiarFase(s, f, 0); T.registrarPresencia(s, en, 1); }
+  for (const f of ['irat', 'trat', 'aplicacion', 'pares']) { T.cambiarFase(s, f, 0); if (f === 'aplicacion') T.abrirEtapa(s, s.actividad.casos[0].id, 0); T.registrarPresencia(s, en, 1); }
   assert.throws(() => T.evaluarPar(s, ana, ana, 5, ''), /compañeros/);
   assert.throws(() => T.evaluarPar(s, ana, carla, 5, ''), /compañeros/);
   T.evaluarPar(s, ana, beto, 3, 'secreto');
@@ -295,6 +299,112 @@ test('equipo: el portavoz rota entre clases y la docente puede cambiarlo', () =>
   s2.cerrada = true;
   const s3 = nueva(); T.cambiarFase(s3, 'trat', 0, id => id !== beto); // el propuesto faltó
   assert.equal(s3.portavoz.E1, ana);
+});
+
+const ETAPAS = `CASO: Bebé con hidrocefalia
+Texto inicial.
+Segundo renglón.
+ETAPA 1 (8 minutos)
+Información: dato A
+a) esto sigue siendo información
+Pregunta: ¿Qué falló?
+a) uno
+*b) dos
+c) tres
+> CLAVE-UNO
+ETAPA 2
+Información: dato SECRETO
+Pregunta: ¿Qué harían?
+a) operar
+b) esperar
+Etapa 3 - 5 min
+Pregunta: Explíquenlo.
+CASO: Otro
+ETAPA 1
+Pregunta: ¿Sí o no?
+a) sí
+*b) no`;
+function montarEtapas(config = {}) {
+  const m = montar({ vigilarIrat: false, vigilarTrat: false, minApp: 10, ...config });
+  m.s.cerrada = true;
+  const act = T.guardarActividad(m.db, { titulo: 'E', rat: RAT, casos: ETAPAS });
+  const s = T.crearSesion(m.db, { cursoId: m.c.id, actividadId: act.id, config: { vigilarIrat: false, vigilarTrat: false, minApp: 10, ...config } }, 0);
+  for (const x of m.c.alumnos) T.confirmarAsistencia(s, x.id, s.codigo, 0);
+  T.cambiarFase(s, 'aplicacion', 0, m.en); T.registrarPresencia(s, m.en, 1);
+  return { ...m, s, e: s.actividad.casos };
+}
+test('casos: lee etapas y conserva los casos numerados como casos de una etapa', () => {
+  const { preguntas: [a, b, c, d], errores } = leerCasos(ETAPAS);
+  assert.deepEqual(errores, []);
+  assert.deepEqual([a, b, c, d].map(p => [p.caso, p.etapa, p.minutos, p.opciones.length, !!p.correcta]), [[1, 1, 8, 3, true], [1, 2, null, 2, false], [1, 3, 5, 0, false], [2, 1, null, 2, true]]);
+  assert.equal(a.intro, 'Texto inicial.\nSegundo renglón.'); assert.match(a.info, /sigue siendo/); assert.equal(a.explicacion, 'CLAVE-UNO');
+  const viejo = leerCasos('1. Uno\na) x\n*b) y\n2. Dos\na) x\nb) y');
+  assert.deepEqual(viejo.preguntas.map(p => [p.caso, p.etapa]), [[1, 1], [2, 1]]); assert.deepEqual(viejo.errores, []);
+  assert.match(leerCasos('CASO: x\nETAPA 1\nhola').errores[0], /Pregunta/);
+  assert.match(leerCasos('CASO: x\nETAPA 1\nPregunta: y\na) sola').errores[0], /dos opciones/);
+  assert.match(leerCasos('CASO: x\nhola').errores.join(), /ETAPA 1/);
+});
+test('casos: una etapa cerrada no llega a nadie y la clave tampoco', () => {
+  const { s, e, ids: [ana, , carla], en } = montarEtapas();
+  assert.deepEqual(T.vistaAlumno(s, ana, en).etapas, []);
+  assert.throws(() => T.abrirEtapa(s, e[1].id), /en orden/); assert.throws(() => T.elegirCaso(s, ana, e[0].id, e[0].correcta), /no está abierta/);
+  T.abrirEtapa(s, e[0].id, 0); assert.equal(s.finFase, 480000);
+  for (const v of [T.vistaAlumno(s, ana, en, 1), T.vistaProyector(s, en, 1)]) assert.ok(!/SECRETO|CLAVE-UNO|"correcta"|Otro/.test(JSON.stringify(v)));
+  T.elegirCaso(s, ana, e[0].id, e[0].correcta, 1); T.responderCaso(s, ana, e[0].id, e[0].correcta, 'mi porqué', 2);
+  assert.ok(!JSON.stringify([T.vistaAlumno(s, carla, en, 3), T.vistaProyector(s, en, 3)]).includes('mi porqué')); // otro equipo no la ve aún
+  T.mostrarEtapa(s, e[0].id);
+  const v = T.vistaAlumno(s, carla, en); assert.equal(v.etapas[0].equipos[0].texto, 'mi porqué'); assert.equal(v.etapas[0].correcta, undefined);
+  T.liberar(s, e[0].id, true); assert.equal(T.vistaAlumno(s, carla, en).etapas[0].correcta, e[0].correcta);
+});
+test('casos: primero la elección propia, después letra y justificación del portavoz', () => {
+  const { s, e: [p], ids: [ana, beto], en } = montarEtapas(); T.abrirEtapa(s, p.id, 0);
+  assert.throws(() => T.responderCaso(s, ana, p.id, p.correcta, 'x', 1), /elección individual/);
+  T.elegirCaso(s, ana, p.id, p.opciones[0].id, 1);
+  assert.throws(() => T.responderCaso(s, ana, p.id, p.correcta, '  ', 1), /por qué/);
+  assert.throws(() => T.responderCaso(s, ana, p.id, null, 'x', 1), /letra/);
+  assert.throws(() => T.responderCaso(s, beto, p.id, p.correcta, 'x', 1), /portavoz/);
+  assert.deepEqual(T.vistaAlumno(s, ana, en).etapas[0].faltan, ['Beto']);
+  T.responderCaso(s, ana, p.id, p.correcta, 'razón', 2);
+  assert.equal(T.vistaAlumno(s, beto, en).etapas[0].respuesta, undefined); // Beto aún no eligió
+  T.elegirCaso(s, beto, p.id, p.opciones[2].id, 3);
+  assert.equal(T.vistaAlumno(s, beto, en).etapas[0].respuesta.texto, 'razón');
+  assert.throws(() => T.elegirCaso(s, beto, p.id, p.correcta, 4), /ya envió/);
+  assert.throws(() => T.responderCaso(s, ana, p.id, p.correcta, 'tarde', 5e6), /tiempo/);
+});
+test('casos: 8 + 2 por etapa; sin correcta la justificación vale la etapa; lo no abierto no cuenta', () => {
+  const { s, e, ids: [ana, , carla] } = montarEtapas();
+  const app = id => T.notas(s, s.alumnos.find(a => a.id === id)).partes.app;
+  assert.equal(app(ana).estado, 'pendiente');
+  T.abrirEtapa(s, e[0].id, 0); T.elegirCaso(s, ana, e[0].id, e[0].correcta, 1); T.responderCaso(s, ana, e[0].id, e[0].correcta, 'x', 1);
+  assert.throws(() => T.calificarJustificacion(s, 'E1', e[0].id, true), /cierres la etapa/);
+  T.mostrarEtapa(s, e[0].id); assert.deepEqual([app(ana).logrado, app(ana).total, app(ana).porCalificar], [8, 10, 1]);
+  T.calificarJustificacion(s, 'E1', e[0].id, true); assert.equal(app(ana).valor, 4); assert.equal(app(carla).valor, 0);
+  T.abrirEtapa(s, e[1].id, 0); T.elegirCaso(s, ana, e[1].id, e[1].opciones[0].id, 1); T.responderCaso(s, ana, e[1].id, e[1].opciones[0].id, 'x', 1);
+  T.abrirEtapa(s, e[2].id, 2); // la 2 se cierra sin mostrarse
+  assert.throws(() => T.responderCaso(s, ana, e[1].id, e[1].opciones[1].id, 'y', 3), /no está abierta/);
+  T.responderCaso(s, ana, e[2].id, null, 'respuesta abierta', 3); T.mostrarEtapa(s, e[2].id);
+  T.calificarJustificacion(s, 'E1', e[1].id, false); T.calificarJustificacion(s, 'E1', e[2].id, true);
+  assert.deepEqual([app(ana).logrado, app(ana).total, app(ana).porCalificar], [20, 30, 0]);
+  assert.throws(() => T.calificarJustificacion(s, 'E2', e[0].id, true), /no envió/);
+});
+test('casos: pausar con una etapa abierta y seguir otro día conserva todo', () => {
+  const { s, e: [p], ids: [ana], en } = montarEtapas(); T.abrirEtapa(s, p.id, 0);
+  T.elegirCaso(s, ana, p.id, p.correcta, 1); T.responderCaso(s, ana, p.id, p.correcta, 'x', 2);
+  T.pausar(s, 60000); assert.ok(!JSON.stringify(T.vistaAlumno(s, ana, en)).includes('falló'));
+  assert.throws(() => T.mostrarEtapa(s, p.id), /durante la fase/);
+  T.reanudar(s, null, 1e9); T.confirmarAsistencia(s, ana, s.codigo, 1e9);
+  assert.equal(s.finFase, 1e9 + 420000); assert.equal(T.vistaAlumno(s, ana, en).etapas[0].respuesta.texto, 'x');
+  T.cambiarFase(s, 'revelar', 1e9); assert.equal(T.vistaAlumno(s, ana, en).preguntas.length, 1); // solo la etapa abierta
+});
+test('casos: una clase iniciada antes de las etapas conserva su pantalla y su nota', () => {
+  const { s, ids: [ana], en } = montar({ vigilarIrat: false, vigilarTrat: false }); s.reglas = 2;
+  for (const k of ['etapas', 'elecciones', 'justificaciones']) delete s[k];
+  for (const p of s.actividad.casos) for (const k of ['caso', 'etapa']) delete p[k];
+  T.cambiarFase(s, 'aplicacion', 0, en); T.registrarPresencia(s, en, 1); const [p] = s.actividad.casos;
+  assert.ok(s.finFase); assert.equal(T.vistaAlumno(s, ana, en).preguntas.length, 1);
+  T.responderCaso(s, ana, p.id, p.correcta, '', 1); T.cambiarFase(s, 'revelar', 2); T.liberar(s, p.id, true);
+  assert.equal(T.vistaAlumno(s, ana, en).preguntas[0].correcta, p.correcta);
+  assert.equal(T.notas(s, s.alumnos[0]).partes.app.valor, 4); T.vistaDocente(s, en); T.vistaProyector(s, en); T.csvNotas(s);
 });
 
 test('editar el curso conserva los códigos y reparte a quien no tiene equipo', () => {

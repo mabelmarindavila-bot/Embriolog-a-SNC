@@ -82,3 +82,8 @@ summary{cursor:pointer;color:var(--accent);font-weight:500;margin-bottom:10px}
 .notas dt small{display:block}td{vertical-align:top}
 .elige{display:flex;gap:4px;margin-top:6px}.elige button{padding:5px 10px;font-size:.85rem}.elige [aria-pressed=true]{background:var(--accent);color:var(--sobre)}td.largo{white-space:normal;min-width:220px}td.largo small{padding-bottom:4px}
 .marcaste{color:var(--muted);font-size:.95rem;margin:0}.aviso{font-weight:600}.al-det button{margin:0 6px 6px 0}
+/* casos por etapas */
+.info{border-left:3px solid var(--accent);padding-left:12px}.letras{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.letras button{min-width:52px;font-weight:600}
+.letras [aria-pressed=true],.califica [aria-pressed=true]{background:var(--accent);color:var(--sobre)}
+.califica{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.respuesta{border-top:1px solid var(--border);padding-top:10px;margin-top:10px}.respuesta p{margin:0 0 8px}
+.etapa.sin_abrir{opacity:.72}.etapa.abierta{border-color:var(--accent)}pre{white-space:pre-wrap;font-size:.9rem}

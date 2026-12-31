@@ -10,20 +10,22 @@ No debe romperse: reloj, +1 y +5 minutos, pausar y reanudar otro día, ocultar t
 | 1. Seguridad de las respuestas | Hecho y aprobado |
 | 2. Asistencia y notas | Hecho y aprobado |
 | 3. Evaluación de pares | Hecho y aprobado |
-| 4. Prueba en equipo | Hecho; falta el visto bueno |
-| 5 a 8 | Pendientes |
+| 4. Prueba en equipo | Hecho y aprobado |
+| 5. Casos por etapas | Hecho; falta el visto bueno |
+| 6 a 8 | Pendientes |
 
 ## Decisiones
 - **Notas sobre 10.** Sin pares: individual 4, equipo 2, casos 4. Con pares: individual 4, equipo 2, casos 3, pares 1. (Sustituye los totales de los puntos 17 y 18.)
 - Las clases creadas antes del bloque 2 conservan sus reglas: las notas se calculan al leerlas, así que hay que marcar cada clase con la versión de sus reglas.
 - **Asistencia:** un código de 4 cifras por día para todo el grupo, generado por la plataforma y otro nuevo al reanudar. El código personal no cambia. Una pausa de menos de 2 horas conserva el código. Quien llega con el tiempo de la fase vencido cuenta como ausente en ella. Conectado durante una fase = presente en ella.
 - **Nota máxima:** suma de los pesos de las fases ya realizadas; si no hay casos calificables, su peso no cuenta.
-- **Reglas:** las clases nuevas llevan `reglas: 2`; las que no lo tienen usan `notasAntiguas`.
+- **Reglas:** las clases nuevas llevan `reglas: 3` (casos por etapas). Con `reglas: 2` los casos se abren todos a la vez y solo puntúa la opción; sin `reglas` se usa `notasAntiguas`.
 - **Portavoz:** al abrir una fase de equipo se nombra al propuesto (quien menos veces lo ha sido en el curso; si falta, el siguiente conectado). Quien vuelve tras el relevo no recupera el turno solo. Los demás no navegan: siguen al portavoz.
 - **Salidas:** bloqueo a la tercera en la individual; en equipo, solo aviso.
 - **Apelaciones:** los equipos ven la correcta al empezar, sin explicación. Si la docente acepta, se corrige también la individual, solo a los presentes en esa prueba.
 - **Tres intentos**, o menos si solo queda una opción por descarte (0 puntos).
 - **Casos:** cada etapa vale 10: 8 la respuesta correcta y 2 la justificación, que la docente marca como válida con un botón. La elección individual no puntúa. Etapa sin correcta: la justificación válida da 2 de 2 (nota completa de esa etapa).
+- **Etapas:** se abren en orden y de una en una. El reloj es de cada etapa. Mostrar las respuestas no tiene vuelta atrás y es distinto de mostrar la correcta. Quien no ha marcado su elección no ve la respuesta de su equipo. El portavoz puede enviar aunque falte alguien por elegir. Las etapas sin abrir no cuentan en la nota y las justificaciones sin calificar cuentan 0, con aviso. La asistencia es de toda la fase, no de cada etapa.
 - **Pares:** promedio de 1 a 5 convertido en proporción (5 = todo). Si nadie evaluó a alguien, avisar y que decida la docente (0 hasta entonces). Ausente en esa fase = 0, como en las demás.
 - Los integrantes siguen automáticamente la pregunta del portavoz.
 - **Fotos:** no se pueden impedir. Nombre muy tenue en el fondo y en una línea pequeña entre enunciado y opciones.

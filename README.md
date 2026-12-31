@@ -42,7 +42,7 @@ En **Moodle**, añade un recurso *URL* con la dirección de la plataforma y conf
 | Prueba en equipo (tRAT) | Mismas preguntas, respuesta inmediata: 4, 2, 1 o 0 puntos según el intento. Tras tres fallos se cierra con 0 (antes, si solo queda una opción) |
 | Apelaciones | Respuestas correctas (sin explicación) y argumentos de los equipos |
 | Aclaración | Explicación de cada pregunta |
-| Casos | Todos los equipos resuelven los mismos casos |
+| Casos | Abres cada etapa; primero elige cada estudiante y después envía el portavoz |
 | Discusión | Las decisiones de todos los equipos se muestran a la vez |
 | Evaluación de pares | Opcional: se activa al iniciar la clase. De 1 a 5, con peso 1 de 10 |
 | Resultados | Nota ponderada |
@@ -54,6 +54,18 @@ Al terminar las apelaciones pulsa **Pausar clase**: los estudiantes dejan de ver
 ### Portavoz
 
 En las fases de equipo solo una persona marca las respuestas; las demás ven en vivo la pregunta que tiene abierta. La plataforma propone a alguien distinto en cada clase. Puedes cambiarlo tocando al estudiante en la pestaña **Estudiantes** (**Proponer como portavoz** antes de empezar, **Hacer portavoz** durante la fase). Si se desconecta más de 20 segundos, cualquiera de su equipo puede tomar el turno y continúa donde quedaron.
+
+### Casos por etapas
+
+Al editar una actividad, abre **Cómo escribir un caso por etapas** para ver el formato. Las preguntas numeradas de siempre siguen valiendo: cada una es un caso de una sola etapa.
+
+1. Entra en la fase **Casos** y pulsa **Abrir Etapa 1**. Las etapas sin abrir no se envían a los estudiantes.
+2. Cada estudiante marca su elección. Después el portavoz envía la letra del equipo y la justificación, que es obligatoria.
+3. Pulsa **Mostrar respuestas**: todos ven a la vez lo que envió cada equipo y ya nadie puede cambiarlo.
+4. En la pestaña **Casos**, marca cada justificación como **válida** o **no válida**. También puedes hacerlo después de cerrar la clase.
+5. Cuando quieras, pulsa **Mostrar respuesta** para enseñar la correcta y la explicación, y abre la etapa siguiente.
+
+Cada etapa vale 10: 8 por la respuesta correcta y 2 por la justificación. Si no hay respuesta correcta, una justificación válida vale la etapa completa. Las etapas que no abras no cuentan.
 
 ### Asistencia y notas
 

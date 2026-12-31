@@ -6,7 +6,7 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { abrirArchivo, abrirPostgres } from './lib/almacen.js';
 import * as T from './lib/tbl.js';
-import { leerPreguntas } from './lib/preguntas.js';
+import { leerPreguntas, leerCasos } from './lib/preguntas.js';
 
 const RAIZ = path.dirname(fileURLToPath(import.meta.url));
 const TIPOS = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
@@ -158,6 +158,7 @@ export async function crearServidor({ carpeta, baseDatos, clave, demora = 300, s
       case 'mirar': T.mirar(s, id, d.pregunta); break;
       case 'trat': T.responderTrat(s, id, d.pregunta, d.opcion); break;
       case 'apelar': T.apelar(s, id, d.pregunta, d.texto); break;
+      case 'elegir': T.elegirCaso(s, id, d.pregunta, d.opcion); break;
       case 'caso': T.responderCaso(s, id, d.pregunta, d.opcion, d.texto); break;
       case 'par': T.evaluarPar(s, id, d.companero, d.puntos, d.comentario); soloYo = true; break;
       default: return json(res, { error: 'No encontrado' }, 404);
@@ -214,14 +215,14 @@ export async function crearServidor({ carpeta, baseDatos, clave, demora = 300, s
         db.cursos = db.cursos.filter(c => c.id !== d.id); break;
       case 'actividad': extra.id = T.guardarActividad(db, d).id; break;
       case 'actividad/borrar': db.actividades = db.actividades.filter(a => a.id !== d.id); break;
-      case 'revisar': return json(res, { rat: leerPreguntas(d.rat), casos: leerPreguntas(d.casos, { exigirCorrecta: false }) });
+      case 'revisar': return json(res, { rat: leerPreguntas(d.rat), casos: leerCasos(d.casos) });
       case 'sesion/crear': { const s = T.crearSesion(db, d); extra.id = s.id; avisar(todos(s)); break; }
       case 'sesion/borrar':
         if (!buscar(d.id).cerrada) throw new T.ErrorTBL('Cierra la clase antes de borrarla.');
         db.sesiones = db.sesiones.filter(s => s.id !== d.id); break;
-      case 'sesion/pausar': case 'sesion/reanudar': case 'sesion/fase': case 'sesion/tiempo': case 'sesion/cerrar': case 'sesion/alumno': case 'sesion/apelacion': case 'sesion/liberar': case 'sesion/asistencia': case 'sesion/pares': case 'sesion/portavoz': {
+      case 'sesion/pausar': case 'sesion/reanudar': case 'sesion/fase': case 'sesion/tiempo': case 'sesion/cerrar': case 'sesion/alumno': case 'sesion/apelacion': case 'sesion/liberar': case 'sesion/asistencia': case 'sesion/pares': case 'sesion/portavoz': case 'sesion/etapa': case 'sesion/justificacion': {
         const s = buscar(d.id);
-        if (s.cerrada && !['sesion/apelacion', 'sesion/asistencia', 'sesion/pares'].includes(ruta)) throw new T.ErrorTBL('Esta clase ya está cerrada.');
+        if (s.cerrada && !['sesion/apelacion', 'sesion/asistencia', 'sesion/pares', 'sesion/justificacion'].includes(ruta)) throw new T.ErrorTBL('Esta clase ya está cerrada.');
         if (ruta === 'sesion/pausar') T.pausar(s);
         if (ruta === 'sesion/reanudar') T.reanudar(s, d.fase, Date.now(), enLinea);
         if (ruta === 'sesion/fase') T.cambiarFase(s, d.fase, Date.now(), enLinea);
@@ -229,6 +230,8 @@ export async function crearServidor({ carpeta, baseDatos, clave, demora = 300, s
         if (ruta === 'sesion/alumno') T.accionDocente(s, d.alumno, d.accion);
         if (ruta === 'sesion/asistencia') T.corregirAsistencia(s, d.alumno, d.fase, !!d.presente);
         if (ruta === 'sesion/portavoz') T.nombrarPortavoz(s, d.alumno, enLinea);
+        if (ruta === 'sesion/etapa') (d.accion === 'mostrar' ? T.mostrarEtapa : T.abrirEtapa)(s, d.etapa);
+        if (ruta === 'sesion/justificacion') T.calificarJustificacion(s, d.equipo, d.etapa, !!d.valida);
         if (ruta === 'sesion/pares') T.decidirPares(s, d.alumno, d.puntos);
         if (ruta === 'sesion/liberar') T.liberar(s, d.pregunta, !!d.mostrar);
         if (ruta === 'sesion/apelacion') T.resolverApelacion(s, d.apelacion, !!d.aceptar);

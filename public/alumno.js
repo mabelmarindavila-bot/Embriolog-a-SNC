@@ -105,11 +105,47 @@ const pasos = n => `<div class="pasos"><button data-a="ir" data-i="${actual - 1}
 
 function bandaPortavoz() {
   const p = vista.portavoz, tomar = '<button class="principal" data-a="portavoz" data-v="tomar">Ser portavoz</button>';
-  if (p?.soyYo) return `<div class="banda activa"><span><strong>Eres portavoz.</strong> Marca lo que acuerde tu equipo: todos ven la pregunta que tienes abierta.</span><button data-a="portavoz" data-v="soltar">Ceder el turno</button></div>`;
+  if (p?.soyYo) return `<div class="banda activa"><span><strong>Eres portavoz.</strong> ${vista.fase === 'trat' ? 'Marca lo que acuerde tu equipo: todos ven la pregunta que tienes abierta.' : 'Envía lo que acuerde tu equipo.'}</span><button data-a="portavoz" data-v="soltar">Ceder el turno</button></div>`;
   if (!p) return `<div class="banda"><span>Tu equipo no tiene portavoz. Una sola persona marca las respuestas.</span>${tomar}</div>`;
   if (p.relevable) return `<div class="banda"><span><strong>${esc(p.nombre)}</strong> no está disponible. Alguien puede continuar donde quedaron.</span>${tomar}</div>`;
   if (!p.enLinea) return `<div class="banda"><span><strong>${esc(p.nombre)}</strong> perdió la conexión. Si no vuelve en 20 segundos, otra persona podrá tomar el turno.</span></div>`;
-  return `<div class="banda"><span><strong>${esc(p.nombre)}</strong> es portavoz. Tu pantalla sigue la pregunta que tiene abierta.</span></div>`;
+  return `<div class="banda"><span><strong>${esc(p.nombre)}</strong> es portavoz${vista.fase === 'trat' ? '. Tu pantalla sigue la pregunta que tiene abierta' : ' y envía por el equipo'}.</span></div>`;
+}
+
+/* ---------- Casos por etapas ---------- */
+const letraEquipo = {}; // lo que el portavoz tiene marcado y aún no envía
+const votosCaso = (p, o) => p.equipos.filter(e => e.oid === (o?.id ?? null)).map(e => `<p class="voto"><strong>${esc(e.equipo)}</strong>${e.texto ? ': ' + parrafos(e.texto) : ''}</p>`).join('');
+const respuestasEquipos = p => (p.opciones.length
+  ? p.opciones.map((o, j) => `<div class="revela ${o.id === p.correcta ? 'bien' : ''}"><p><b>${letra(j)}</b> ${esc(o.texto)}${o.id === p.correcta ? ' <em>Correcta</em>' : ''}${o.id === p.elegi ? ' <em class="tuya">Tu elección</em>' : ''}</p>${votosCaso(p, o)}</div>`).join('')
+  : votosCaso(p) || '<p class="nota">Ningún equipo respondió.</p>') + (p.explicacion ? `<p class="explica">${parrafos(p.explicacion)}</p>` : '');
+const enunciadoCaso = (p, h = 'h2') => `${p.info ? `<p class="info">${parrafos(p.info)}</p>` : ''}${imagen(p)}<${h} class="enunciado">${parrafos(p.texto)}</${h}>`;
+const inicioCaso = p => p.titulo || p.intro ? `<section class="hoja inicio"><h1>${esc(p.titulo || 'Caso')}</h1>${p.intro ? `<p>${parrafos(p.intro)}</p>` : ''}</section>` : '';
+const respuestaPropia = p => { const r = p.respuesta, i = p.opciones.findIndex(o => o.id === r?.oid); return r ? `<p class="voto">${i < 0 ? '' : `<strong>${letra(i)}. ${esc(p.opciones[i].texto)}</strong><br>`}${parrafos(r.texto)}</p>` : '<p class="nota">Tu equipo no envió respuesta.</p>'; };
+function etapaActual(p) {
+  const yo = vista.portavoz?.soyYo, abierta = !p.opciones.length, i = p.opciones.findIndex(o => o.id === p.elegi);
+  if (p.estado === 'mostrada') return `<section class="hoja"><p class="cuenta">${esc(p.rotulo)} · respuestas de todos los equipos</p>${enunciadoCaso(p)}${respuestasEquipos(p)}</section>`;
+  if (p.estado === 'cerrada') return `<section class="hoja"><p class="cuenta">${esc(p.rotulo)} · cerrada</p>${enunciadoCaso(p)}<h3>Respuesta de tu equipo</h3>${respuestaPropia(p)}</section>`;
+  const individual = abierta ? '' : `<h3>1. Tu elección</h3><p class="nota">Piénsalo por tu cuenta. No suma puntos y tus compañeros no la ven.</p>
+    <div class="opciones">${p.opciones.map((o, j) => `<button data-a="elegir" data-p="${p.id}" data-o="${o.id}" aria-pressed="${p.elegi === o.id}" ${p.elegi && p.respuesta ? 'disabled' : ''}><b>${letra(j)}</b><span>${esc(o.texto)}</span></button>`).join('')}</div>`;
+  const titulo = `<h3>${abierta ? 'Respuesta del equipo' : '2. Respuesta del equipo'}</h3>`;
+  let equipo;
+  if (!abierta && !p.elegi) equipo = '<p class="nota">Se abre cuando marques tu elección.</p>';
+  else {
+    const sel = letraEquipo[p.id] ?? p.respuesta?.oid;
+    equipo = `${p.respuesta ? '<div class="banda lista" role="status"><span><strong>Respuesta enviada.</strong> Pueden cambiarla hasta que su docente muestre las respuestas o se acabe el tiempo.</span></div>' : ''}${bandaPortavoz()}
+      ${p.faltan?.length && !p.respuesta ? `<p class="nota">${p.faltan.length === 1 ? 'Falta' : 'Faltan'} por elegir: ${p.faltan.map(esc).join(', ')}.</p>` : ''}
+      ${yo ? `${abierta ? '' : `<div class="letras" role="group" aria-label="Letra que envía el equipo">${p.opciones.map((o, j) => `<button data-a="letra" data-p="${p.id}" data-o="${o.id}" aria-pressed="${sel === o.id}">${letra(j)}</button>`).join('')}</div>`}
+      <label for="ca-${p.id}">${abierta ? 'Respuesta' : '¿Por qué? (obligatorio)'}</label><textarea id="ca-${p.id}" data-conservar rows="4" maxlength="2000">${esc(p.respuesta?.texto)}</textarea><button class="principal" data-a="enviarCaso" data-p="${p.id}">${p.respuesta ? 'Enviar el cambio' : 'Enviar respuesta del equipo'}</button>`
+      : p.respuesta ? respuestaPropia(p) : `<p class="nota">${i < 0 ? '' : `Elegiste ${letra(i)}. `}Discútanlo: la respuesta aparecerá aquí cuando se envíe.</p>`}`;
+  }
+  return `<section class="hoja"><p class="cuenta">${esc(p.rotulo)}</p>${enunciadoCaso(p)}${individual}${titulo}${equipo}</section>`;
+}
+function casosPorEtapas(v) {
+  const p = v.etapas.at(-1);
+  // Si la docente reabre una etapa anterior, esa pasa a ser la actual.
+  const actual = v.etapas.find(e => e.estado === 'abierta') || p, otras = v.etapas.filter(e => e !== actual).reverse();
+  if (!p) return '<section class="hoja centro"><h1>Casos de aplicación</h1><p>Quédate en esta pantalla. Tu docente abrirá la primera etapa.</p></section>';
+  return `${inicioCaso(actual)}${etapaActual(actual)}${otras.length ? `<h2>Etapas anteriores</h2>${otras.map(e => `<details class="hoja" id="et-${e.id}"><summary>${esc(e.rotulo)}: ${esc(e.texto.slice(0, 80))}${e.texto.length > 80 ? '…' : ''}</summary>${e.titulo !== actual.titulo ? inicioCaso(e) : ''}${enunciadoCaso(e)}${e.estado === 'mostrada' ? respuestasEquipos(e) : respuestaPropia(e)}</details>`).join('')}` : ''}`;
 }
 
 const PANTALLAS = {
@@ -155,21 +191,20 @@ const PANTALLAS = {
       ${p.apelacion && p.apelacion.estado !== 'pendiente' ? `<p class="nota">Apelación ${p.apelacion.estado}.</p>` : yo ? `<details id="d-${p.id}" ${p.apelacion ? 'open' : ''}><summary>${p.apelacion ? 'Apelación enviada; puedes editarla' : 'Apelar esta pregunta'}</summary><label for="ap-${p.id}">Argumento del equipo</label><textarea id="ap-${p.id}" data-conservar rows="3" maxlength="2000">${esc(p.apelacion?.texto)}</textarea><button data-a="apelar" data-p="${p.id}">Enviar apelación</button></details>` : p.apelacion ? `<p class="nota">Apelación enviada: ${esc(p.apelacion.texto)}</p>` : ''}</section>`).join('')}`;
   },
   aplicacion: v => {
+    if (v.etapas) return casosPorEtapas(v);
     const yo = v.portavoz?.soyYo;
     return `<h1>Casos de aplicación</h1><p>Todos los equipos resuelven lo mismo. Las respuestas se muestran a la vez al final.</p>${v.preguntas.every(p => p.respuesta) ? '<div class="banda lista" role="status"><span><strong>Casos enviados.</strong> Pueden cambiar las respuestas hasta que su docente abra la discusión.</span></div>' : ''}${bandaPortavoz()}
     ${v.preguntas.map((p, i) => `<section class="hoja"><p class="cuenta">Caso ${i + 1}</p><h2 class="enunciado">${parrafos(p.texto)}</h2>${imagen(p)}
       <div class="opciones">${p.opciones.map((o, j) => `<button data-a="caso" data-p="${p.id}" data-o="${o.id}" aria-pressed="${p.respuesta?.oid === o.id}" ${yo ? '' : 'disabled'}><b>${letra(j)}</b><span>${esc(o.texto)}</span></button>`).join('')}</div>
       ${yo ? `<label for="ca-${p.id}">¿Por qué?</label><textarea id="ca-${p.id}" data-conservar rows="3" maxlength="2000">${esc(p.respuesta?.texto)}</textarea><button data-a="casoTexto" data-p="${p.id}" ${p.respuesta ? '' : 'disabled'}>Guardar justificación</button>` : p.respuesta?.texto ? `<p class="nota">${parrafos(p.respuesta.texto)}</p>` : ''}</section>`).join('')}`;
   },
-  revelar: v => `<h1>Discusión</h1>${v.preguntas.map((p, i) => `<section class="hoja"><p class="cuenta">Caso ${i + 1}</p><h2 class="enunciado">${parrafos(p.texto)}</h2>
-      ${p.opciones.map((o, j) => `<div class="revela ${o.id === p.correcta ? 'bien' : ''}"><p><b>${letra(j)}</b> ${esc(o.texto)}${o.id === p.correcta ? ' <em>Correcta</em>' : ''}</p>${p.equipos.filter(e => e.oid === o.id).map(e => `<p class="voto"><strong>${esc(e.equipo)}</strong>${e.texto ? ': ' + parrafos(e.texto) : ''}</p>`).join('')}</div>`).join('')}
-      ${p.explicacion ? `<p class="explica">${parrafos(p.explicacion)}</p>` : ''}</section>`).join('')}`,
+  revelar: v => `<h1>Discusión</h1>${v.preguntas.map((p, i) => `${p.titulo !== v.preguntas[i - 1]?.titulo || p.intro !== v.preguntas[i - 1]?.intro ? inicioCaso(p) : ''}<section class="hoja"><p class="cuenta">${esc(p.rotulo)}</p>${enunciadoCaso(p)}${respuestasEquipos(p)}</section>`).join('') || '<p>No se abrió ninguna etapa.</p>'}`,
   pares: v => `<h1>Evalúa a tu equipo</h1><p>¿Cuánto aportó cada persona? Solo tu docente ve quién escribió cada puntaje y comentario.</p>${v.companeros.length && v.companeros.every(c => v.pares[c.id]) ? '<div class="banda lista" role="status"><span><strong>Evaluación enviada.</strong> Puedes cambiarla hasta que tu docente pase a la siguiente fase.</span></div>' : `<p class="nota">Por evaluar: ${v.companeros.filter(c => !v.pares[c.id]).length} de ${v.companeros.length}. Cada puntaje se envía al tocarlo.</p>`}${v.companeros.map(c => { const e = v.pares[c.id]; return `<section class="hoja"><h2>${esc(c.nombre)}</h2><div class="escala" role="group" aria-label="Puntaje de ${esc(c.nombre)}">${[1, 2, 3, 4, 5].map(n => `<button data-a="par" data-c="${c.id}" data-n="${n}" aria-pressed="${e?.puntos === n}">${n}</button>`).join('')}<small>1: casi nada · 5: muchísimo</small></div><label for="pa-${c.id}">Comentario (opcional)</label><textarea id="pa-${c.id}" data-conservar rows="2" maxlength="1000">${esc(e?.comentario)}</textarea><button data-a="parTexto" data-c="${c.id}" ${e ? '' : 'disabled'}>Guardar comentario</button></section>`; }).join('') || '<p>No tienes compañeros que evaluar.</p>'}`,
   fin: v => {
     if (!v.notas.partes) return finAntiguo(v);
     const n = v.notas, f = x => x.toLocaleString('es', { maximumFractionDigits: 2 });
     const fila = (t, x) => !x || x.estado === 'pendiente' ? '' : `<dt>${t}<small>${{ ausente: 'No asististe', sin_evaluar: 'Pendiente de tu docente', sin_responder: 'Sin respuestas', presente: x.decidio ? 'Asignado por tu docente' : `${f(x.logrado)} de ${x.total} ${x.unidad}` }[x.estado]}</small></dt><dd>${f(x.valor)} de ${f(x.peso)}</dd>`;
-    return `<section class="hoja"><h1>Tus resultados</h1><p class="grande">${f(n.final)}<small> de ${f(n.maxima)}</small></p><dl class="notas">${fila('Prueba individual', n.partes.irat)}${fila('Prueba en equipo', n.partes.trat)}${fila('Casos', n.partes.app)}${fila('Evaluación de pares', n.partes.pares)}</dl></section>`;
+    return `<section class="hoja"><h1>Tus resultados</h1><p class="grande">${f(n.final)}<small> de ${f(n.maxima)}</small></p><dl class="notas">${fila('Prueba individual', n.partes.irat)}${fila('Prueba en equipo', n.partes.trat)}${fila('Casos', n.partes.app)}${fila('Evaluación de pares', n.partes.pares)}</dl>${n.partes.app?.porCalificar ? '<p class="nota">Tu docente aún está calificando justificaciones: la nota de Casos puede subir.</p>' : ''}</section>`;
   }
 };
 // Clases creadas antes de las notas por peso.
@@ -208,6 +243,9 @@ const ACCIONES = {
   trat: d => { if (confirmar !== d.o) { confirmar = d.o; return dibujar(); } confirmar = null; return mandar('trat', { pregunta: d.p, opcion: d.o }); },
   portavoz: d => mandar('portavoz', { accion: d.v }),
   apelar: d => mandar('apelar', { pregunta: d.p, texto: $('#ap-' + d.p).value }).then(() => brindis('Apelación enviada.')),
+  elegir: d => mandar('elegir', { pregunta: d.p, opcion: d.o }),
+  letra: d => { letraEquipo[d.p] = d.o; dibujar(); },
+  enviarCaso: d => mandar('caso', { pregunta: d.p, opcion: letraEquipo[d.p] ?? vista.etapas.find(e => e.id === d.p).respuesta?.oid, texto: $('#ca-' + d.p).value }).then(() => { delete letraEquipo[d.p]; }),
   caso: d => mandar('caso', { pregunta: d.p, opcion: d.o, texto: $('#ca-' + d.p).value }),
   casoTexto: d => mandar('caso', { pregunta: d.p, opcion: vista.preguntas.find(p => p.id === d.p).respuesta.oid, texto: $('#ca-' + d.p).value }).then(() => brindis('Justificación guardada.')),
   par: d => mandar('par', { companero: d.c, puntos: Number(d.n), comentario: $('#pa-' + d.c).value }),
